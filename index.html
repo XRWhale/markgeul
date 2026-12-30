@@ -1,0 +1,1876 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Markgeul — HWP·HWPX를 RAG용 Markdown으로 | HWPX 변환 API · MCP</title>
+<meta name="description" content="한글(HWP·HWPX) 문서를 병합표·수식·각주·2단 읽기순서까지 보존해 LLM/RAG가 바로 먹는 Markdown으로 바꾸는 한국어 문서 변환 API + MCP 서버. 브라우저에서 바로 변환해 보는 데모와 문서 10건 무료 진단 신청(사전 신청 베타).">
+<meta property="og:title" content="Markgeul — HWP·HWPX를, RAG가 바로 먹는 Markdown으로">
+<meta property="og:description" content="병합표·수식·각주·2단 읽기순서를 보존하는 한국어 문서 변환 API + MCP 서버. 브라우저 데모로 지금 확인해 보세요.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#f7f7f2">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232547d0'/%3E%3Cpath d='M8 9h16v14H8zM8 15h16M14 15v8M21 9v6' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script>
+(function(){try{var t=localStorage.getItem('markgeul_theme');if(!t){t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();
+</script>
+<style>
+/* ============ Tokens ============ */
+:root{
+  --bg:#f7f7f2; --bg-2:#efefe7; --surface:#ffffff; --surface-2:#f4f4ec;
+  --ink:#12151d; --ink-2:#434a5b; --ink-3:#6d7488;
+  --line:#dfdfd2; --line-2:#c9c9b9;
+  --accent:#2547d0; --accent-2:#1a35a6; --accent-ink:#2547d0; --accent-soft:#e7ecfc; --accent-contrast:#ffffff;
+  --code-bg:#0d1120; --code-ink:#dfe5f5; --code-dim:#8d99b8; --code-line:#232b48;
+  --bad:#b3261e; --bad-bg:#fbecea; --good:#16643c; --good-bg:#e8f4ec;
+  --nav-bg:rgba(247,247,242,.86);
+  --shadow:0 1px 0 rgba(18,21,29,.03), 0 18px 40px -26px rgba(18,21,29,.35);
+  --radius:16px;
+  --sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Segoe UI",Roboto,sans-serif;
+  --mono:ui-monospace,"SFMono-Regular","Cascadia Code","Cascadia Mono",Menlo,Consolas,"D2Coding","Nanum Gothic Coding",monospace;
+  color-scheme:light;
+}
+[data-theme="dark"]{
+  --bg:#0a0d15; --bg-2:#0e131f; --surface:#111725; --surface-2:#151c2d;
+  --ink:#edf1fa; --ink-2:#a9b2c8; --ink-3:#7d879f;
+  --line:#222b42; --line-2:#313c58;
+  --accent:#7e97ff; --accent-2:#a9bbff; --accent-ink:#93a9ff; --accent-soft:#1a2444; --accent-contrast:#0a0d15;
+  --code-bg:#070a13; --code-ink:#e3e8f6; --code-dim:#8592b3; --code-line:#1e2740;
+  --bad:#ff8f84; --bad-bg:#2c1514; --good:#7bd8a3; --good-bg:#10261b;
+  --nav-bg:rgba(10,13,21,.85);
+  --shadow:0 1px 0 rgba(0,0,0,.3), 0 20px 46px -26px rgba(0,0,0,.8);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:84px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16.5px;line-height:1.68;letter-spacing:-0.01em;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,h3,h4{margin:0;line-height:1.25;letter-spacing:-0.03em;font-weight:800}
+p{margin:0}
+a{color:var(--accent-ink);text-decoration:none}
+a:hover{text-decoration:underline}
+code,kbd,pre{font-family:var(--mono);letter-spacing:0}
+:not(pre) > code{font-size:.88em;background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:.1em .38em;white-space:nowrap}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ============ Buttons ============ */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid transparent;border-radius:11px;padding:11px 18px;font:inherit;font-weight:700;font-size:.95rem;letter-spacing:-0.01em;cursor:pointer;text-decoration:none;transition:transform .12s ease, background .15s ease, border-color .15s ease, box-shadow .15s ease;white-space:nowrap}
+.btn:hover{text-decoration:none;transform:translateY(-1px)}
+.btn:active{transform:translateY(0)}
+.btn-primary{background:var(--accent);color:var(--accent-contrast);box-shadow:0 8px 20px -10px rgba(37,71,208,.7)}
+.btn-primary:hover{background:var(--accent-2);color:var(--accent-contrast)}
+.btn-ghost{background:var(--surface);color:var(--ink);border-color:var(--line-2)}
+.btn-ghost:hover{border-color:var(--accent);color:var(--accent-ink)}
+.btn-sm{padding:7px 12px;font-size:.84rem;border-radius:9px}
+.btn-lg{padding:14px 22px;font-size:1.02rem;border-radius:13px}
+.btn[disabled]{opacity:.45;cursor:not-allowed;transform:none}
+.btn:focus-visible,.tab:focus-visible,.sample-btn:focus-visible,.dropzone:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ============ Nav ============ */
+.nav{position:sticky;top:0;z-index:50;background:var(--nav-bg);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.nav-inner{display:flex;align-items:center;gap:20px;height:62px}
+.brand{display:inline-flex;align-items:center;gap:10px;font-weight:800;font-size:1.12rem;letter-spacing:-0.04em;color:var(--ink)}
+.brand:hover{text-decoration:none}
+.logo{display:inline-flex;width:30px;height:30px;border-radius:8px;background:var(--accent);align-items:center;justify-content:center;flex:none}
+.logo svg{display:block}
+.nav-links{display:flex;gap:4px;margin-left:8px;flex:1}
+.nav-links a{color:var(--ink-2);font-size:.92rem;font-weight:600;padding:7px 11px;border-radius:8px}
+.nav-links a:hover{color:var(--ink);background:var(--surface-2);text-decoration:none}
+.nav-right{display:flex;align-items:center;gap:8px}
+.theme-toggle{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);font-size:1rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.theme-toggle:hover{color:var(--ink);border-color:var(--line-2)}
+
+/* ============ Hero ============ */
+.hero{position:relative;overflow:hidden;border-bottom:1px solid var(--line)}
+.hero::before{content:"";position:absolute;inset:0;z-index:0;background-image:radial-gradient(var(--line-2) 1px, transparent 1px);background-size:24px 24px;opacity:.55;-webkit-mask-image:linear-gradient(180deg, rgba(0,0,0,.9), rgba(0,0,0,0) 78%);mask-image:linear-gradient(180deg, rgba(0,0,0,.9), rgba(0,0,0,0) 78%);pointer-events:none}
+.hero::after{content:"";position:absolute;z-index:0;width:620px;height:620px;right:-160px;top:-240px;border-radius:50%;background:radial-gradient(circle, var(--accent-soft), transparent 64%);pointer-events:none}
+.hero-grid{position:relative;z-index:1;display:grid;grid-template-columns:1.06fr .94fr;gap:46px;align-items:center;padding:76px 0 70px}
+.badge{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line-2);background:var(--surface);border-radius:999px;padding:5px 12px 5px 8px;font-size:.8rem;font-weight:700;color:var(--ink-2);margin-bottom:20px}
+.badge .dot{width:8px;height:8px;border-radius:50%;background:var(--good);box-shadow:0 0 0 3px var(--good-bg)}
+.hero h1{font-size:clamp(2.15rem, 4.5vw, 3.5rem);letter-spacing:-0.045em;line-height:1.14}
+.hero h1 .hl{color:var(--accent-ink);box-shadow:inset 0 -0.36em 0 var(--accent-soft);padding:0 .04em}
+.hero .lead{margin-top:20px;font-size:1.08rem;color:var(--ink-2);max-width:36em}
+.hero-cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
+.hero-facts{list-style:none;margin:26px 0 0;padding:0;display:flex;flex-direction:column;gap:7px;font-size:.9rem;color:var(--ink-2)}
+.hero-facts li{padding-left:22px;position:relative}
+.hero-facts li::before{content:"✓";position:absolute;left:0;top:0;color:var(--good);font-weight:800}
+
+/* Terminal */
+.terminal{background:var(--code-bg);border-radius:18px;border:1px solid var(--code-line);box-shadow:0 30px 70px -34px rgba(6,10,25,.65);overflow:hidden}
+.terminal-bar{display:flex;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px solid var(--code-line);color:var(--code-dim);font-size:.76rem;font-family:var(--mono)}
+.dots{display:inline-flex;gap:6px;margin-right:4px}
+.dots i{width:10px;height:10px;border-radius:50%;background:#2a3354;display:block}
+.term-title{color:#b9c4e2;font-weight:600}
+.term-tag{margin-left:auto;border:1px solid var(--code-line);border-radius:999px;padding:2px 9px;font-size:.68rem;color:var(--code-dim);white-space:nowrap}
+.terminal pre{margin:0;padding:20px 20px 22px;overflow:auto;color:var(--code-ink);font-size:12.8px;line-height:1.72;tab-size:2}
+.terminal code{font-family:var(--mono)}
+.t-p{color:#7fe0a8}.t-g{color:#82b1ff}.t-y{color:#ffd479}
+
+/* ============ Context strip ============ */
+.strip{border-bottom:1px solid var(--line);background:var(--surface)}
+.strip-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:0}
+.strip-item{padding:22px 24px;border-left:1px solid var(--line)}
+.strip-item:first-child{border-left:0;padding-left:0}
+.strip-item:last-child{padding-right:0}
+.strip-k{font-family:var(--mono);font-size:.74rem;color:var(--accent-ink);font-weight:700;letter-spacing:.02em;margin-bottom:5px}
+.strip-v{font-weight:700;font-size:.97rem;line-height:1.5}
+.strip-src{font-size:.76rem;color:var(--ink-3);margin-top:6px}
+
+/* ============ Sections ============ */
+.section{padding:88px 0}
+.section-alt{background:var(--bg-2);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.section-head{max-width:780px;margin-bottom:40px}
+.eyebrow{font-family:var(--mono);font-size:.78rem;font-weight:700;letter-spacing:.06em;color:var(--accent-ink);text-transform:uppercase;margin-bottom:12px}
+.section h2{font-size:clamp(1.65rem,3vw,2.35rem)}
+.section-head .lead{margin-top:16px;color:var(--ink-2);font-size:1.03rem}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+
+/* ============ Problems ============ */
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.prob{padding:24px;display:flex;flex-direction:column;gap:12px}
+.prob-top{display:flex;align-items:center;justify-content:space-between}
+.prob-no{font-family:var(--mono);font-weight:700;font-size:.82rem;color:var(--ink-3)}
+.prob-tag{font-size:.74rem;font-weight:700;color:var(--accent-ink);background:var(--accent-soft);border-radius:999px;padding:3px 10px}
+.prob h3{font-size:1.12rem;letter-spacing:-0.03em}
+.prob p{font-size:.92rem;color:var(--ink-2)}
+.cmp{display:flex;flex-direction:column;gap:8px;margin-top:auto}
+.cmp-col{border-radius:10px;padding:10px 12px;border:1px solid transparent}
+.cmp-col.bad{background:var(--bad-bg);border-color:color-mix(in srgb, var(--bad) 22%, transparent)}
+.cmp-col.good{background:var(--good-bg);border-color:color-mix(in srgb, var(--good) 24%, transparent)}
+.cmp-label{font-size:.72rem;font-weight:800;margin-bottom:6px;letter-spacing:-0.01em}
+.cmp-col.bad .cmp-label{color:var(--bad)}
+.cmp-col.good .cmp-label{color:var(--good)}
+.cmp pre{margin:0;overflow-x:auto;font-size:11.6px;line-height:1.6;color:var(--ink)}
+.cmp code{font-family:var(--mono)}
+
+/* ============ Demo ============ */
+.demo{display:grid;grid-template-columns:318px minmax(0,1fr);gap:18px;align-items:stretch}
+.demo-controls{padding:20px;display:flex;flex-direction:column;gap:12px}
+.panel-title{font-size:.82rem;font-weight:800;letter-spacing:-0.01em;color:var(--ink-2);margin-top:4px}
+.panel-title:first-child{margin-top:0}
+.sample-list{display:flex;flex-direction:column;gap:8px}
+.sample-btn{display:flex;flex-direction:column;gap:2px;text-align:left;background:var(--surface-2);border:1.5px solid var(--line);border-radius:12px;padding:11px 13px;cursor:pointer;font:inherit;color:var(--ink);transition:border-color .15s ease, background .15s ease}
+.sample-btn:hover{border-color:var(--line-2)}
+.sample-btn.is-active{border-color:var(--accent);background:var(--accent-soft)}
+.sb-title{font-weight:800;font-size:.93rem}
+.sb-desc{font-size:.78rem;color:var(--ink-2)}
+.dropzone{margin-top:2px;border:1.5px dashed var(--line-2);border-radius:12px;background:var(--surface-2);padding:18px 12px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;cursor:pointer;transition:border-color .15s ease, background .15s ease}
+.dropzone:hover,.dropzone.is-drag{border-color:var(--accent);background:var(--accent-soft)}
+.dz-icon{font-size:1.1rem;color:var(--accent-ink);font-weight:800}
+.dz-text{font-size:.82rem;color:var(--ink-2)}
+.dz-text strong{color:var(--ink);font-size:.88rem}
+.sample-actions{display:flex;gap:8px}
+.mini-note{font-size:.76rem;color:var(--ink-3);line-height:1.55}
+.demo-output{display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.output-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.output-title{display:flex;flex-direction:column;min-width:0}
+.out-title{font-weight:800;font-size:.95rem}
+.out-src{font-size:.78rem;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.toolbar{display:flex;gap:6px;flex-wrap:wrap}
+.stats{display:flex;flex-wrap:wrap;gap:6px;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--surface-2);min-height:44px;align-items:center}
+.stats .placeholder{font-size:.8rem;color:var(--ink-3)}
+.stat{display:inline-flex;align-items:baseline;gap:5px;font-size:.78rem;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--ink-2)}
+.stat b{font-weight:700;color:var(--ink-3);font-size:.72rem}
+.stat.is-accent{border-color:var(--accent);color:var(--accent-ink);background:var(--accent-soft)}
+.stat.is-accent b{color:var(--accent-ink)}
+.demo-error{margin:14px 18px 0;padding:11px 13px;border-radius:10px;background:var(--bad-bg);color:var(--bad);font-size:.86rem;font-weight:600;line-height:1.55}
+.md-pre{margin:0;flex:1;min-height:420px;max-height:600px;overflow:auto;padding:18px 20px 24px;font-size:12.9px;line-height:1.72;background:var(--code-bg);color:var(--code-ink);white-space:pre;tab-size:2;border-radius:0 0 var(--radius) var(--radius)}
+.limits{margin-top:18px;border:1px solid var(--line);border-left:3px solid var(--accent);background:var(--surface);border-radius:12px;padding:14px 18px;font-size:.85rem;color:var(--ink-2);line-height:1.65}
+.limits strong{display:block;color:var(--ink);font-size:.86rem;margin-bottom:2px}
+.center-cta{display:flex;justify-content:center;margin-top:30px}
+
+/* ============ API tabs ============ */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tab{border:1px solid var(--line);background:var(--surface);color:var(--ink-2);font:inherit;font-weight:700;font-size:.86rem;padding:8px 14px;border-radius:10px;cursor:pointer}
+.tab:hover{border-color:var(--line-2);color:var(--ink)}
+.tab.is-active{background:var(--accent);border-color:var(--accent);color:var(--accent-contrast)}
+.tab-panel{display:none}
+.tab-panel.is-active{display:block}
+.code-wrap{position:relative;background:var(--code-bg);border:1px solid var(--code-line);border-radius:14px;overflow:hidden}
+.code-wrap pre{margin:0;padding:20px 66px 20px 20px;overflow:auto;color:var(--code-ink);font-size:12.9px;line-height:1.72}
+.copy-code{position:absolute;top:10px;right:10px;border:1px solid var(--code-line);background:rgba(255,255,255,.06);color:#b9c4e2;font:inherit;font-family:var(--sans);font-size:.74rem;font-weight:700;padding:5px 10px;border-radius:8px;cursor:pointer}
+.copy-code:hover{background:rgba(255,255,255,.12);color:#fff}
+.code-note{margin-top:12px;font-size:.86rem;color:var(--ink-2)}
+.api-foot{margin-top:14px;font-size:.8rem;color:var(--ink-3)}
+
+/* ============ Pricing ============ */
+.pricing-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;align-items:stretch}
+.plan{padding:22px 20px;display:flex;flex-direction:column;gap:12px;position:relative}
+.plan.featured{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent), var(--shadow)}
+.plan-badge{align-self:flex-start;font-size:.72rem;font-weight:800;border-radius:999px;padding:3px 10px;background:var(--surface-2);color:var(--ink-2);border:1px solid var(--line)}
+.plan.featured .plan-badge{background:var(--accent);color:var(--accent-contrast);border-color:var(--accent)}
+.plan h3{font-size:1.04rem}
+.price{display:flex;align-items:baseline;gap:5px;margin-top:2px}
+.price .amount{font-size:1.72rem;font-weight:800;letter-spacing:-0.04em}
+.price .per{font-size:.82rem;color:var(--ink-3);font-weight:600}
+.price .amount.text{font-size:1.35rem}
+.plan ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;font-size:.86rem;color:var(--ink-2)}
+.plan li{padding-left:20px;position:relative}
+.plan li::before{content:"✓";position:absolute;left:0;top:0;color:var(--good);font-weight:800;font-size:.82rem}
+.plan .btn{margin-top:auto}
+.pricing-note{margin-top:20px;display:flex;flex-wrap:wrap;gap:8px 20px;font-size:.84rem;color:var(--ink-2)}
+.pricing-note b{color:var(--ink)}
+
+/* ============ Diagnose form ============ */
+.diag-layout{display:grid;grid-template-columns:.86fr 1.14fr;gap:26px;align-items:start}
+.diag-left{display:flex;flex-direction:column;gap:16px}
+.give-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.give-list li{display:flex;gap:10px;font-size:.93rem;color:var(--ink-2)}
+.give-list .n{flex:none;width:24px;height:24px;border-radius:7px;background:var(--accent-soft);color:var(--accent-ink);font-family:var(--mono);font-weight:700;font-size:.76rem;display:inline-flex;align-items:center;justify-content:center;margin-top:1px}
+.give-list b{color:var(--ink)}
+.quote-card{border-left:3px solid var(--line-2);padding:2px 0 2px 14px;font-size:.86rem;color:var(--ink-2)}
+.diag-form{padding:24px;display:flex;flex-direction:column;gap:16px}
+.field{display:flex;flex-direction:column;gap:6px;border:0;margin:0;padding:0;min-width:0}
+.field label,.field legend{font-size:.85rem;font-weight:700;color:var(--ink);padding:0}
+.field .req{color:var(--bad)}
+.field .hint{font-weight:500;color:var(--ink-3);font-size:.78rem}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+input[type="email"],select,textarea{width:100%;font:inherit;font-size:.93rem;color:var(--ink);background:var(--surface-2);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;appearance:none;-webkit-appearance:none}
+select{background-image:linear-gradient(45deg,transparent 50%,var(--ink-3) 50%),linear-gradient(135deg,var(--ink-3) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:34px}
+textarea{resize:vertical;min-height:78px;line-height:1.55}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);background:var(--surface)}
+.checks{display:flex;flex-wrap:wrap;gap:8px}
+.check{display:inline-flex;align-items:center;gap:8px;border:1.5px solid var(--line);background:var(--surface-2);border-radius:999px;padding:7px 13px 7px 10px;font-size:.85rem;color:var(--ink-2);cursor:pointer;font-weight:600}
+.check:hover{border-color:var(--line-2)}
+.check input{width:16px;height:16px;accent-color:var(--accent);margin:0}
+.check:has(input:checked){border-color:var(--accent);background:var(--accent-soft);color:var(--ink)}
+.check.consent{border-radius:10px;padding:10px 13px;font-weight:500;align-items:flex-start;line-height:1.5}
+.check.consent input{margin-top:3px;flex:none}
+.form-err{margin:0;padding:10px 12px;border-radius:10px;background:var(--bad-bg);color:var(--bad);font-size:.85rem;font-weight:600}
+.form-hint{margin:0;font-size:.78rem;color:var(--ink-3);line-height:1.55}
+.result-box{padding:24px;display:flex;flex-direction:column;gap:12px}
+.result-box h3{font-size:1.05rem}
+.result-box p{margin:0;font-size:.9rem;color:var(--ink-2)}
+.result-box pre{margin:0;background:var(--code-bg);color:var(--code-ink);border-radius:12px;padding:16px;font-size:12.6px;line-height:1.7;overflow:auto;white-space:pre-wrap;word-break:break-word}
+
+/* ============ FAQ ============ */
+.faq{display:flex;flex-direction:column;gap:10px;max-width:860px}
+.faq details{background:var(--surface);border:1px solid var(--line);border-radius:13px;overflow:hidden}
+.faq summary{list-style:none;cursor:pointer;padding:16px 48px 16px 18px;font-weight:700;font-size:.97rem;position:relative}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";position:absolute;right:18px;top:50%;transform:translateY(-50%);font-size:1.2rem;font-weight:500;color:var(--ink-3);transition:transform .15s ease}
+.faq details[open] summary::after{content:"–"}
+.faq .a{padding:0 18px 18px;color:var(--ink-2);font-size:.92rem;line-height:1.7}
+
+/* ============ CTA band & footer ============ */
+.cta-band{background:var(--code-bg);color:var(--code-ink);padding:64px 0}
+.cta-band h2{font-size:clamp(1.5rem,2.8vw,2.1rem);color:#fff}
+.cta-band p{margin-top:12px;color:var(--code-dim);max-width:40em}
+.cta-band .row{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap}
+.cta-band .btn-primary{box-shadow:none}
+.footer{padding:34px 0 44px;border-top:1px solid var(--line);font-size:.82rem;color:var(--ink-3)}
+.footer-top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+.footer .brand{font-size:1rem}
+.footer-links{display:flex;gap:16px;flex-wrap:wrap}
+.footer-links a{color:var(--ink-2)}
+.footer p{line-height:1.7}
+
+/* ============ Responsive ============ */
+@media (max-width: 1000px){
+  .hero-grid{grid-template-columns:1fr;gap:34px;padding:56px 0 54px}
+  .pricing-grid{grid-template-columns:repeat(2,1fr)}
+  .grid-3{grid-template-columns:1fr}
+  .demo{grid-template-columns:1fr}
+  .diag-layout{grid-template-columns:1fr}
+  .strip-grid{grid-template-columns:1fr}
+  .strip-item{border-left:0;border-top:1px solid var(--line);padding:16px 0}
+  .strip-item:first-child{border-top:0}
+}
+@media (max-width: 760px){
+  body{font-size:15.5px}
+  .nav-links{display:none}
+  .nav-inner{gap:10px}
+  .nav-right{margin-left:auto}
+  .section{padding:60px 0}
+  .wrap{padding:0 18px}
+  .hero-cta .btn{flex:1 1 auto}
+  .field-row{grid-template-columns:1fr}
+  .terminal pre{font-size:11.4px;padding:16px}
+  .md-pre{min-height:320px;max-height:460px;font-size:12px}
+  .plan.featured{order:-1}
+  .cta-band .row{align-items:flex-start;flex-direction:column}
+}
+@media (max-width: 560px){
+  .pricing-grid{grid-template-columns:1fr}
+  .badge{font-size:.74rem;line-height:1.4;align-items:flex-start}
+  .hero h1{letter-spacing:-0.04em}
+  .stats{padding:10px 14px}
+  .output-head{padding:12px 14px}
+}
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  *{transition:none !important}
+}
+</style>
+</head>
+<body>
+
+<!-- ================= NAV ================= -->
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#top" aria-label="Markgeul 홈">
+      <span class="logo" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M2.5 3h13v12h-13zM2.5 8h13M8.5 8v7M12.5 3v5" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      </span>
+      Markgeul
+    </a>
+    <nav class="nav-links" aria-label="주요 섹션">
+      <a href="#problems">왜 깨지는가</a>
+      <a href="#demo">데모</a>
+      <a href="#api">API·MCP</a>
+      <a href="#pricing">요금</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <div class="nav-right">
+      <button type="button" class="theme-toggle" id="themeToggle" aria-label="다크 모드로 전환">☾</button>
+      <a class="btn btn-primary btn-sm" href="#diagnose">무료 진단 신청</a>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- ================= HERO ================= -->
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <span class="badge"><span class="dot" aria-hidden="true"></span> 사전 신청 베타 · 브라우저 데모 지금 실행 가능</span>
+      <h1>HWP·HWPX를,<br>RAG가 바로 먹는 <span class="hl">Markdown</span>으로.</h1>
+      <p class="lead">병합표·수식·각주·2단 읽기순서를 보존해서 LLM과 RAG 파이프라인에 그대로 넣는 한국어 문서 변환 API + MCP 서버. 파일을 올리면 키 하나, 3줄로 호출합니다.</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary btn-lg" href="#demo">브라우저에서 데모 실행 →</a>
+        <a class="btn btn-ghost btn-lg" href="#diagnose">문서 10건 무료 진단 신청</a>
+      </div>
+      <ul class="hero-facts">
+        <li>데모는 파일을 서버로 보내지 않고 브라우저 안에서만 변환합니다</li>
+        <li>2026-05-18 온나라 HWPX 의무화 · 공직자통합메일 hwp 첨부 제한 예고 대응</li>
+        <li>REST API + MCP 서버 + SDK — 공개 가격표, 키 즉시 발급 목표</li>
+      </ul>
+    </div>
+
+    <div class="terminal" aria-label="API 요청과 응답 예시">
+      <div class="terminal-bar">
+        <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="term-title">POST /v1/convert</span>
+        <span class="term-tag">응답 예시 · 베타 전 스펙</span>
+      </div>
+      <pre><code><span class="t-p">$</span> curl -X POST https://api.markgeul.dev/v1/convert \
+    -H "Authorization: Bearer mg_live_•••" \
+    -F "file=@2026_공고문.hwpx" \
+    -F "format=markdown"
+
+<span class="t-g">200 OK</span>
+{
+  "ok": true,
+  "document": { "format": "HWPX", "tables": 1, "merged_cells": 3, "footnotes": 1 },
+  "markdown": "## 추진 일정 및 지원 내용\n\n&lt;table&gt;\n  &lt;tr&gt;\n    &lt;th&gt;구분&lt;/th&gt;\n    &lt;th colspan=\"2\"&gt;세부 내용&lt;/th&gt;\n  &lt;/tr&gt;\n  &lt;tr&gt;\n    &lt;td rowspan=\"2\"&gt;지원 대상&lt;/td&gt;…"
+}</code></pre>
+    </div>
+  </div>
+</section>
+
+<!-- ================= CONTEXT STRIP ================= -->
+<section class="strip" aria-label="제도 변경 배경">
+  <div class="wrap strip-grid">
+    <div class="strip-item">
+      <div class="strip-k">2026-05-18 시행</div>
+      <div class="strip-v">온나라 문서시스템, 개방형 문서(HWPX)만 첨부 가능</div>
+      <div class="strip-src">행정안전부 보도자료(2026-05-12)</div>
+    </div>
+    <div class="strip-item">
+      <div class="strip-k">2026-10 예고</div>
+      <div class="strip-v">온메일·공직자통합메일의 hwp 첨부 제한</div>
+      <div class="strip-src">국가AI전략위원회(2026-04-24)</div>
+    </div>
+    <div class="strip-item">
+      <div class="strip-k">그래서 생긴 일</div>
+      <div class="strip-v">수년치 HWP 아카이브를 AI가 읽게 바꾸는 작업이 기관·SI마다 반복</div>
+      <div class="strip-src">한 번 하고 끝나는 일이 아니라 계속 들어오는 사업</div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PROBLEMS ================= -->
+<section class="section" id="problems">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">왜 기존 변환기는 RAG에서 깨지는가</p>
+      <h2>글자는 다 뽑았는데, 의미가 망가집니다.</h2>
+      <p class="lead">PDF·OCR 기반이거나 텍스트만 긁는 변환기는 문서를 ‘글자 덩어리’로 평탄화합니다. RAG는 그 순간부터 잘못된 근거를 인용합니다. HWPX는 XML 안에 구조가 그대로 들어 있는데, 대부분의 변환기가 그걸 읽지 않습니다.</p>
+    </div>
+
+    <div class="grid-3">
+      <article class="prob card">
+        <div class="prob-top"><span class="prob-no">01</span><span class="prob-tag">병합표</span></div>
+        <h3>rowSpan·colSpan이 풀리면 값이 옆 행에 붙습니다.</h3>
+        <p>병합 셀을 빈 칸이나 다음 열로 밀어 넣는 순간 “80점”이 어느 기준의 점수인지 LLM이 알 수 없게 됩니다.</p>
+        <div class="cmp">
+          <div class="cmp-col bad">
+            <div class="cmp-label">깨진 변환 — 평탄화된 GFM 표</div>
+            <pre><code>| 구분 | 기술성 | 가격 |
+| --- | --- | --- |
+| 사업자 A | 80점 |  |
+|  |  | 20점 |</code></pre>
+          </div>
+          <div class="cmp-col good">
+            <div class="cmp-label">Markgeul — 병합을 살린 HTML 표</div>
+            <pre><code>&lt;table&gt;
+  &lt;tr&gt;&lt;th rowspan="2"&gt;구분&lt;/th&gt;
+      &lt;th colspan="2"&gt;평가 점수&lt;/th&gt;&lt;/tr&gt;
+  &lt;tr&gt;&lt;th&gt;기술성&lt;/th&gt;&lt;th&gt;가격&lt;/th&gt;&lt;/tr&gt;
+  &lt;tr&gt;&lt;td&gt;사업자 A&lt;/td&gt;
+      &lt;td&gt;80점&lt;/td&gt;&lt;td&gt;20점&lt;/td&gt;&lt;/tr&gt;
+&lt;/table&gt;</code></pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="prob card">
+        <div class="prob-top"><span class="prob-no">02</span><span class="prob-tag">수식 · 각주</span></div>
+        <h3>한컴 수식과 각주는 “본문 밖”에 있어 통째로 사라집니다.</h3>
+        <p>한컴 수식은 LaTeX가 아니라 <code>{a} over {b}</code> 형태의 자체 스크립트이고, 각주는 <code>hp:ctrl</code> 안의 <code>hp:footNote</code>에 들어 있어 본문만 훑는 파서는 버립니다.</p>
+        <div class="cmp">
+          <div class="cmp-col bad">
+            <div class="cmp-label">깨진 변환 — 수식 누락·각주 소실</div>
+            <pre><code>...  x^2 + 3x + 2 = 0  (이미지/깨진 글자)
+신청서는 1월 30일까지 제출하여야 한다.</code></pre>
+          </div>
+          <div class="cmp-col good">
+            <div class="cmp-label">Markgeul — LaTeX + 각주 마커</div>
+            <pre><code>$$x^{2} + 3x + 2 = 0$$
+신청서는 1월 30일까지 제출하여야 한다[^1].
+
+[^1]: 마감 이후 접수분은 심사에서 제외한다.</code></pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="prob card">
+        <div class="prob-top"><span class="prob-no">03</span><span class="prob-tag">2단 읽기순서</span></div>
+        <h3>2단 문서를 y좌표 순으로 읽으면 문맥이 섞입니다.</h3>
+        <p>왼쪽 단 1줄, 오른쪽 단 1줄이 번갈아 들어오면 문단이 뒤엉킵니다. HWPX는 <code>colPr</code>·<code>columnBreak</code>로 단 경계를 알려주지만, 이걸 읽는 변환기가 드뭅니다.</p>
+        <div class="cmp">
+          <div class="cmp-col bad">
+            <div class="cmp-label">깨진 변환 — 좌우 단이 교차</div>
+            <pre><code>□ 배경  □ 시사점
+기관 문서는  XML의 colPr를
+2단 편집으로  읽으면 단 경계를
+작성한다.  복원할 수 있다.</code></pre>
+          </div>
+          <div class="cmp-col good">
+            <div class="cmp-label">Markgeul — 단 경계를 명시</div>
+            <pre><code>&lt;!-- ── 단 1/2 · 왼쪽 단 ── --&gt;
+□ 배경
+기관 문서는 2단 편집으로 작성한다.
+
+&lt;!-- ── 단 2/2 · 오른쪽 단 ── --&gt;
+□ 시사점
+XML의 colPr를 읽으면 단 경계를 복원한다.</code></pre>
+          </div>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ================= DEMO ================= -->
+<section class="section section-alt" id="demo">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">브라우저 데모 · 서버 전송 없음</p>
+      <h2>지금 이 페이지에서 <code>.hwpx</code>를 Markdown으로.</h2>
+      <p class="lead">HWPX는 ZIP 안에 XML(OWPML)이 들어 있는 공개 형식입니다. 이 데모는 <strong>실제로 <code>Contents/section0.xml</code>을 읽어</strong> 문단·표(<code>hp:tbl</code>)·병합 칸(<code>hp:cellSpan</code>)·각주(<code>hp:footNote</code>)·수식(<code>hp:equation</code>)·다단(<code>hp:colPr</code>)을 추출해 Markdown으로 바꿉니다. 파일은 어디에도 전송되지 않고 브라우저 안에서만 처리됩니다.</p>
+    </div>
+
+    <div class="demo">
+      <aside class="demo-controls card" aria-label="데모 입력">
+        <h3 class="panel-title">1. 샘플로 바로 실행</h3>
+        <div class="sample-list">
+          <button type="button" class="sample-btn is-active" id="sampleGongmun">
+            <span class="sb-title">공문 샘플</span>
+            <span class="sb-desc">병합표(colSpan 2 · rowSpan 2) + 각주</span>
+          </button>
+          <button type="button" class="sample-btn" id="sampleReport">
+            <span class="sb-title">2단 보고서 샘플</span>
+            <span class="sb-desc">다단(colPr 2단) + 수식</span>
+          </button>
+        </div>
+
+        <h3 class="panel-title">2. 또는 .hwpx 파일 업로드</h3>
+        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label=".hwpx 파일 선택 또는 끌어다 놓기">
+          <input type="file" id="fileInput" accept=".hwpx,.hwp,application/hwp+zip,application/zip" hidden>
+          <div class="dz-icon" aria-hidden="true">⬆</div>
+          <div class="dz-text"><strong>여기로 끌어다 놓거나 클릭</strong><br><span>.hwpx · 최대 30MB · 서버 전송 없음</span></div>
+        </div>
+        <div class="sample-actions">
+          <button type="button" class="btn btn-sm btn-ghost" id="downloadSampleBtn">샘플 .hwpx 내려받기</button>
+        </div>
+        <p class="mini-note">샘플 .hwpx는 이 데모의 업로드 경로를 테스트하기 위한 최소 구조입니다(한글 오피스에서 열기 위한 완전한 패키지는 아닙니다).</p>
+      </aside>
+
+      <div class="demo-output card" id="demoOutput">
+        <div class="output-head">
+          <div class="output-title">
+            <span class="out-title">Markdown 출력</span>
+            <span class="out-src" id="outSource">왼쪽에서 샘플을 선택하세요</span>
+          </div>
+          <div class="toolbar">
+            <button type="button" class="btn btn-sm btn-ghost" id="copyMdBtn" disabled>복사</button>
+            <button type="button" class="btn btn-sm btn-ghost" id="downloadMdBtn" disabled>.md 다운로드</button>
+          </div>
+        </div>
+        <div class="stats" id="demoStats" aria-live="polite"><span class="placeholder">아직 변환 결과가 없습니다</span></div>
+        <div class="demo-error" id="demoError" role="alert" hidden></div>
+        <pre class="md-pre" id="mdOut" tabindex="0">왼쪽에서 샘플을 누르거나 .hwpx 파일을 올리면,
+이 브라우저 안에서 실제 HWPX(XML ZIP) 구조를 읽어 Markdown으로 변환합니다.</pre>
+      </div>
+    </div>
+
+    <div class="limits">
+      <strong>이 데모의 한계 (프로토타입)</strong>
+      HWPX만 지원합니다(HWP 5.x는 베타 후반 예정). 헤딩 승격은 번호·기호 패턴 기반 휴리스틱이고, 수식은 한컴 수식 스크립트를 LaTeX로 근사 변환하며, 그림은 <code>[그림]</code>으로 표시합니다. 2주차 정식 파서는 공개 문서 50건 테스트 셋으로 정확도를 측정해 공개합니다.
+    </div>
+
+    <div class="center-cta"><a class="btn btn-primary" href="#diagnose">내 문서는 어디서 깨지는지 — 10건 무료 진단 신청 →</a></div>
+  </div>
+</section>
+
+<!-- ================= API / MCP ================= -->
+<section class="section" id="api">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">API · SDK · MCP</p>
+      <h2>키 발급 → 3줄 호출 → 끝.</h2>
+      <p class="lead">공개 가격표, 키 즉시 발급, 비동기 202 + 웹훅을 목표로 설계했습니다. 웹 변환기가 아니라 <strong>개발자가 코드로 붙이는 변환기</strong>입니다. 아래 코드는 베타 출시 전 스펙 예시이며 변경될 수 있습니다.</p>
+    </div>
+
+    <div class="tabs" role="tablist" aria-label="연동 코드 예시">
+      <button type="button" class="tab is-active" role="tab" aria-selected="true" data-tab="rest">REST (curl)</button>
+      <button type="button" class="tab" role="tab" aria-selected="false" data-tab="python">Python</button>
+      <button type="button" class="tab" role="tab" aria-selected="false" data-tab="node">Node.js</button>
+      <button type="button" class="tab" role="tab" aria-selected="false" data-tab="mcp">MCP 서버</button>
+    </div>
+
+    <div class="tab-panel is-active" data-panel="rest" role="tabpanel">
+      <div class="code-wrap">
+        <button type="button" class="copy-code" aria-label="코드 복사">복사</button>
+        <pre><code>curl -X POST https://api.markgeul.dev/v1/convert \
+  -H "Authorization: Bearer mg_live_xxx" \
+  -F "file=@2026_공고문.hwpx"</code></pre>
+      </div>
+      <p class="code-note">기본 출력은 <code>format=markdown</code>입니다. 병합표(rowSpan·colSpan)가 있는 표는 <code>&lt;table&gt;</code> HTML로, 단순 표는 GFM 파이프 표로 자동 선택하며 <code>-F "options.tables=html"</code>로 강제할 수 있습니다. 응답은 <code>{ ok, document: {…}, markdown }</code> JSON이며, 30MB 초과·배치 작업은 <code>202 Accepted</code> + 웹훅으로 처리합니다.</p>
+    </div>
+
+    <div class="tab-panel" data-panel="python" role="tabpanel">
+      <div class="code-wrap">
+        <button type="button" class="copy-code" aria-label="코드 복사">복사</button>
+        <pre><code>from markgeul import Markgeul
+
+client = Markgeul(api_key="mg_live_xxx")
+doc = client.convert("2026_공고문.hwpx", format="markdown")
+
+print(doc.markdown)             # 표·수식·각주 보존
+print(doc.stats.merged_cells)   # 3
+print(doc.notes)                # ["마감 이후 접수분은 심사에서 제외한다."]</code></pre>
+      </div>
+      <p class="code-note">LangChain·LlamaIndex 로더 예제(<code>MarkgeulReader</code>)를 GitHub 샘플 저장소에 함께 공개할 예정입니다.</p>
+    </div>
+
+    <div class="tab-panel" data-panel="node" role="tabpanel">
+      <div class="code-wrap">
+        <button type="button" class="copy-code" aria-label="코드 복사">복사</button>
+        <pre><code>import { Markgeul } from "@markgeul/sdk";
+
+const client = new Markgeul({ apiKey: process.env.MARKGEUL_API_KEY });
+const doc = await client.convert("2026_공고문.hwpx", { format: "markdown" });
+
+console.log(doc.markdown);
+console.log(doc.stats);   // { paragraphs: 8, tables: 1, merged_cells: 3, footnotes: 1 }</code></pre>
+      </div>
+      <p class="code-note">브라우저에서 쓰는 Light 모드(파일을 서버로 보내지 않는 WASM 파서)는 프로토타입 이후 검토 중입니다.</p>
+    </div>
+
+    <div class="tab-panel" data-panel="mcp" role="tabpanel">
+      <div class="code-wrap">
+        <button type="button" class="copy-code" aria-label="코드 복사">복사</button>
+        <pre><code>{
+  "mcpServers": {
+    "markgeul": {
+      "command": "npx",
+      "args": ["-y", "@markgeul/mcp"],
+      "env": { "MARKGEUL_API_KEY": "mg_live_xxx" }
+    }
+  }
+}</code></pre>
+      </div>
+      <p class="code-note">Claude Desktop·Claude Code·Cursor에 등록한 뒤 “이 .hwpx를 마크다운으로 바꿔서 표 구조까지 살려줘”라고 요청하면 <code>convert_hwp</code> 도구가 실행됩니다. (베타와 함께 공개)</p>
+    </div>
+
+    <p class="api-foot">※ 위 패키지명·엔드포인트·응답 필드는 베타 출시 전 스펙 예시입니다. 정식 공개 시 버전을 고정해 문서화합니다.</p>
+  </div>
+</section>
+
+<!-- ================= PRICING ================= -->
+<section class="section section-alt" id="pricing">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">요금제 · 사전 신청 베타</p>
+      <h2>베타 동안에는 결제하지 않습니다.</h2>
+      <p class="lead">아래는 정식 출시 <strong>예정가</strong>이며 VAT 별도입니다. 무료 진단 10건을 먼저 받아보고, 필요할 때 신청하세요. 베타 기간에는 모든 플랜이 무료로 열립니다.</p>
+    </div>
+
+    <div class="pricing-grid">
+      <article class="plan card">
+        <span class="plan-badge">사전 신청 베타</span>
+        <h3>개인 30일권</h3>
+        <div class="price"><span class="amount">₩9,900</span><span class="per">/ 30일</span></div>
+        <ul>
+          <li>300쪽 또는 100건 (먼저 도달하는 한도)</li>
+          <li>자동 갱신 없음</li>
+          <li>웹 변환기 + API 키 1개</li>
+          <li>HWPX (HWP 5.x는 베타 후반)</li>
+          <li>일 최대 30회</li>
+        </ul>
+        <a class="btn btn-ghost btn-sm" href="#diagnose">무료 진단 먼저 받기</a>
+      </article>
+
+      <article class="plan card featured">
+        <span class="plan-badge">추천 · 사전 신청 베타</span>
+        <h3>API 스타터</h3>
+        <div class="price"><span class="amount">₩49,000</span><span class="per">/ 월</span></div>
+        <ul>
+          <li>월 2,000건 (문서당 30MB)</li>
+          <li>초과 건당 ₩20</li>
+          <li>REST API + MCP + SDK</li>
+          <li>팀 2명 · 이메일 지원</li>
+          <li>사용량 대시보드</li>
+        </ul>
+        <a class="btn btn-primary btn-sm" href="#diagnose">무료 진단 신청하기</a>
+      </article>
+
+      <article class="plan card">
+        <span class="plan-badge">사전 신청 베타</span>
+        <h3>API 프로</h3>
+        <div class="price"><span class="amount">₩199,000</span><span class="per">/ 월</span></div>
+        <ul>
+          <li>월 10,000건</li>
+          <li>초과 건당 ₩15</li>
+          <li>웹훅 · 배치 API · 우선 처리</li>
+          <li>JSON 청크 모드 + 커스텀 스키마</li>
+          <li>팀 10명</li>
+        </ul>
+        <a class="btn btn-ghost btn-sm" href="#diagnose">무료 진단 먼저 받기</a>
+      </article>
+
+      <article class="plan card">
+        <span class="plan-badge">B2B · 별도 견적</span>
+        <h3>온프레미스</h3>
+        <div class="price"><span class="amount text">별도 견적</span></div>
+        <ul>
+          <li>폐쇄망 Docker 이미지</li>
+          <li>무저장 · 국내 리전 옵션</li>
+          <li>연 라이선스 ₩500만~ (규모별 협의)</li>
+          <li>공공 SI 납품 계약 · 세금계산서</li>
+          <li>SLA·기술 지원 협의</li>
+        </ul>
+        <a class="btn btn-ghost btn-sm" href="#diagnose">도입 상담 요청</a>
+      </article>
+    </div>
+
+    <div class="pricing-note">
+      <span><b>무료 체험(예정)</b> 가입 시 5쪽/회 · 하루 2회</span>
+      <span><b>지금</b> 브라우저 데모는 무제한</span>
+      <span><b>결제</b> 베타 기간에는 없음 · 출시 후 미사용 7일 내 전액 환불 예정</span>
+      <span><b>정산</b> B2B 세금계산서 + 계좌이체</span>
+    </div>
+  </div>
+</section>
+
+<!-- ================= DIAGNOSE ================= -->
+<section class="section" id="diagnose">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">1주차 한정 · 비용 없음</p>
+      <h2>문서 10건 무료 진단</h2>
+      <p class="lead">HWPX(또는 HWP) 문서 10건을 보내주시면 저희가 변환해 보고, <strong>어느 구조가 깨지는지 유형별 리포트와 Markdown 샘플</strong>을 이메일로 보내드립니다. 신청 후 영업일 2일 이내에 회신합니다.</p>
+    </div>
+
+    <div class="diag-layout">
+      <div class="diag-left">
+        <ul class="give-list">
+          <li><span class="n">1</span><span><b>오류 유형별 리포트</b> — 병합표·수식·각주·2단 읽기순서·중첩표별 건수와 원인</span></li>
+          <li><span class="n">2</span><span><b>변환된 Markdown 샘플</b> — 원본과 나란히 비교해 드립니다</span></li>
+          <li><span class="n">3</span><span><b>RAG 청크(JSON) 예시 1건</b> — 표 구조와 각주가 어떻게 남는지</span></li>
+          <li><span class="n">4</span><span><b>온프레미스 가능성 메모</b> — 폐쇄망·세금계산서가 필요하신 경우</span></li>
+        </ul>
+        <p class="quote-card">보내주신 문서는 진단 목적으로만 사용하고, 회신 후 즉시 삭제합니다. 다른 곳에 쓰거나 공개하지 않습니다.</p>
+        <p class="quote-card">문서를 미리 보낼 필요는 없습니다. 신청하면 회신 메일로 회신처와 전달 방법을 안내드립니다.</p>
+      </div>
+
+      <div class="card diag-form-wrap">
+        <form id="diagForm" class="diag-form" novalidate>
+          <div class="field">
+            <label for="fEmail">이메일 <span class="req">*</span></label>
+            <input type="email" id="fEmail" name="email" autocomplete="email" placeholder="name@company.co.kr" required>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="fOrg">조직 유형 <span class="req">*</span></label>
+              <select id="fOrg" name="org" required>
+                <option value="">선택해 주세요</option>
+                <option>공공 SI · 소프트웨어 개발사</option>
+                <option>AI · RAG 스타트업 / 납품사</option>
+                <option>공공기관 · 공공법인 · 연구원</option>
+                <option>일반 기업 (사내 문서 시스템)</option>
+                <option>개인 실무자</option>
+                <option>기타</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="fVol">월 문서량 <span class="req">*</span></label>
+              <select id="fVol" name="volume" required>
+                <option value="">선택해 주세요</option>
+                <option>10건 미만</option>
+                <option>10 ~ 100건</option>
+                <option>100 ~ 1,000건</option>
+                <option>1,000건 이상</option>
+              </select>
+            </div>
+          </div>
+          <fieldset class="field">
+            <legend>가장 자주 깨지는 요소 <span class="req">*</span> <span class="hint">(복수 선택)</span></legend>
+            <div class="checks">
+              <label class="check"><input type="checkbox" name="broken" value="병합표(rowSpan·colSpan)"> 병합표</label>
+              <label class="check"><input type="checkbox" name="broken" value="수식"> 수식</label>
+              <label class="check"><input type="checkbox" name="broken" value="각주·미주"> 각주·미주</label>
+              <label class="check"><input type="checkbox" name="broken" value="2단·다단 읽기순서"> 2단·다단 읽기순서</label>
+              <label class="check"><input type="checkbox" name="broken" value="HWP 5.x 구형 파일"> HWP 5.x 구형 파일</label>
+              <label class="check"><input type="checkbox" name="broken" value="표 안의 표·글상자"> 표 안의 표·글상자</label>
+              <label class="check"><input type="checkbox" name="broken" value="기타"> 기타</label>
+            </div>
+          </fieldset>
+          <div class="field">
+            <label for="fNote">메모 <span class="hint">(선택 — 문서 종류, 페이지 수, 쓰는 RAG 스택 등)</span></label>
+            <textarea id="fNote" name="note" rows="3" placeholder="예: 지자체 공고문 HWPX 1,200건을 LlamaIndex로 색인할 예정입니다."></textarea>
+          </div>
+          <label class="check consent"><input type="checkbox" id="fConsent" name="consent" required> 무료 진단 회신 목적으로 이메일을 수집·이용하는 것에 동의합니다. 다른 용도로 쓰지 않습니다.</label>
+          <p class="form-err" id="formErr" role="alert" hidden></p>
+          <button type="submit" class="btn btn-primary btn-lg">문서 10건 무료 진단 신청</button>
+          <p class="form-hint">※ 현재 랜딩은 서버가 없는 <strong>프로토타입</strong>이라, 제출 시 내용이 전송되지 않고 화면에서 확인·복사할 수 있게만 됩니다. 정식 배포 시 자동 접수로 전환됩니다.</p>
+        </form>
+
+        <div class="result-box" id="diagResult" hidden aria-live="polite">
+          <h3 id="diagResultTitle">프로토타입 안내 — 아직 전송되지 않았습니다</h3>
+          <p id="diagResultDesc">현재 랜딩은 서버가 없는 프로토타입이라 신청 내용이 이 브라우저 안에서만 만들어졌습니다. 아래 내용을 복사해 운영 이메일로 보내주세요.</p>
+          <pre id="diagResultText"></pre>
+          <div class="toolbar">
+            <button type="button" class="btn btn-primary btn-sm" id="copyDiagBtn">신청 내용 복사</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="editDiagBtn">다시 수정하기</button>
+          </div>
+          <p class="form-hint" id="diagSavedNote" hidden>이 브라우저(localStorage)에도 임시 저장했습니다.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= FAQ ================= -->
+<section class="section section-alt" id="faq">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">FAQ</p>
+      <h2>자주 묻는 질문</h2>
+    </div>
+    <div class="faq">
+      <details open>
+        <summary>지금 API를 바로 쓸 수 있나요?</summary>
+        <div class="a">정식 API는 아직 출시 전(사전 신청 베타)입니다. 이 페이지의 브라우저 데모는 지금 바로 동작하며, “문서 10건 무료 진단”을 신청하시면 실제 변환 결과를 먼저 보내드립니다. REST API·SDK·MCP 서버 공개는 2027년 1월 셋째 주를 목표로 하고 있습니다(일정은 변경될 수 있습니다).</div>
+      </details>
+      <details>
+        <summary>HWP 5.x(기존 .hwp)도 되나요?</summary>
+        <div class="a">1주차 데모는 HWPX만 지원합니다. HWP 5.x 바이너리는 오픈소스 파서(rhwp 등)를 연동해 베타 후반에 지원할 예정입니다. 지금도 진단 신청 시 .hwp 파일을 함께 보내주시면 저희가 변환해 결과를 보내드립니다.</div>
+      </details>
+      <details>
+        <summary>파일은 안전한가요? 공공기관 문서를 보내도 되나요?</summary>
+        <div class="a">데모는 파일을 브라우저 밖으로 보내지 않습니다. 정식 서비스에서는 처리 직후 파일을 삭제하고 본문을 로그에 남기지 않습니다. 외부 클라우드 반출이 어려운 기관·SI를 위해 폐쇄망용 온프레미스(Docker)를 별도로 제공합니다.</div>
+      </details>
+      <details>
+        <summary>병합표는 Markdown에서 어떻게 표현되나요?</summary>
+        <div class="a">병합 칸(rowSpan·colSpan)이 있는 표를 GFM 파이프 표로 줄이면 의미가 사라지기 때문에 <code>&lt;table&gt;</code> HTML로 보존합니다. 단순 표는 GFM 파이프 표로, LLM 청크용 JSON에는 rowspan/colspan 값을 그대로 담습니다.</div>
+      </details>
+      <details>
+        <summary>MDChange·리다소프트 같은 서비스와 뭐가 다른가요?</summary>
+        <div class="a">이미 좋은 웹 변환기가 있습니다. Markgeul은 ① 키 발급만으로 쓰는 셀프서브 REST API + MCP 서버, ② 병합표·수식·각주·2단 읽기순서 보존, ③ RAG 청크 JSON·웹훅·배치 같은 개발자 기능에 집중합니다. 웹에서 한 건씩 변환하는 용도라면 기존 서비스도 충분할 수 있습니다.</div>
+      </details>
+      <details>
+        <summary>가격과 환불 정책은 어떻게 되나요?</summary>
+        <div class="a">베타 기간에는 결제하지 않습니다. 정식 출시 예정가는 VAT 별도이며(개인 30일권 ₩9,900 / API 스타터 월 ₩49,000 / API 프로 월 ₩199,000 / 온프레미스 별도 견적), 미사용 기간은 결제 후 7일 내 전액 환불 예정입니다(사용 개시 후에는 사용분 차감). 최종 약관은 출시 전에 공개합니다.</div>
+      </details>
+      <details>
+        <summary>MCP 서버는 어떻게 쓰나요?</summary>
+        <div class="a">Claude Desktop·Claude Code·Cursor 등의 <code>mcpServers</code> 설정에 <code>npx -y @markgeul/mcp</code>를 추가하면, 에이전트가 <code>convert_hwp</code> 도구로 로컬 .hwpx 문서를 Markdown으로 읽게 됩니다. 패키지는 베타와 함께 공개될 예정입니다.</div>
+      </details>
+      <details>
+        <summary>온프레미스(폐쇄망)도 가능한가요?</summary>
+        <div class="a">가능합니다. Docker 이미지로 제공하며 무저장·국내 리전을 옵션으로 둡니다. 연 라이선스(₩500만~, 규모별 견적)이며 공공 SI 납품용 계약과 세금계산서 발행을 지원합니다. 진단 신청 메모에 “온프레미스”라고 적어 주세요.</div>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- ================= CTA BAND ================= -->
+<section class="cta-band">
+  <div class="wrap row">
+    <div>
+      <h2>문서 10건으로 먼저 확인해 보세요.</h2>
+      <p>어느 구조가 깨지는지 리포트로 보여드립니다. 비용 없음, 영업일 2일 이내 회신.</p>
+    </div>
+    <a class="btn btn-primary btn-lg" href="#diagnose">문서 10건 무료 진단 신청 →</a>
+  </div>
+</section>
+
+</main>
+
+<!-- ================= FOOTER ================= -->
+<footer class="footer">
+  <div class="wrap">
+    <div class="footer-top">
+      <a class="brand" href="#top">
+        <span class="logo" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M2.5 3h13v12h-13zM2.5 8h13M8.5 8v7M12.5 3v5" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        </span>
+        Markgeul
+      </a>
+      <div class="footer-links">
+        <a href="#demo">데모</a>
+        <a href="#pricing">요금</a>
+        <a href="#diagnose">무료 진단</a>
+        <a href="#faq">FAQ</a>
+      </div>
+    </div>
+    <p>이 페이지는 1주차 수요 검증용 랜딩 프로토타입입니다. 표시된 가격·기능·API 스펙은 베타 출시 전까지 변경될 수 있으며, 고객 후기·도입 사례·사용량 수치는 아직 실제 데이터가 없어 게재하지 않았습니다. 제도 변경 내용은 행정안전부 보도자료(2026-05-12)와 국가AI전략위원회 발표(2026-04-24) 기준입니다.</p>
+    <p style="margin-top:8px">© 2026 Markgeul (가칭) · 사전 신청 베타</p>
+  </div>
+</footer>
+
+<!-- JSZip: .hwpx(ZIP) 압축 해제용 CDN 1개. 실패해도 내장 샘플 2종은 동작합니다. -->
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =====================================================================
+   * 1) HWPX → Markdown 코어 (브라우저 내 실행 · 서버 전송 없음)
+   *    HWPX = ZIP + OWPML XML(KS X 6101). 본문은 Contents/section*.xml
+   *    읽는 구조:
+   *      문단  hp:p > hp:run > hp:t
+   *      표    hp:tbl > hp:tr > hp:tc > (hp:subList > hp:p…)
+   *            + hp:cellAddr(colAddr,rowAddr) / hp:cellSpan(colSpan,rowSpan)
+   *      각주  hp:ctrl > hp:footNote | hp:endNote > hp:subList
+   *      수식  hp:equation > hp:script  (한컴 수식 스크립트 → LaTeX 근사)
+   *      다단  hp:ctrl > hp:colPr@colCount, hp:p@columnBreak
+   * ===================================================================== */
+
+  function isTrue(v) { return v === '1' || v === 'true' || v === 'TRUE'; }
+
+  function elemChildren(el) {
+    var out = [];
+    if (!el || !el.childNodes) return out;
+    for (var i = 0; i < el.childNodes.length; i++) {
+      if (el.childNodes[i].nodeType === 1) out.push(el.childNodes[i]);
+    }
+    return out;
+  }
+  function kids(el, name) {
+    var out = [], cs = elemChildren(el);
+    for (var i = 0; i < cs.length; i++) if (cs[i].localName === name) out.push(cs[i]);
+    return out;
+  }
+  function kid(el, name) {
+    var cs = elemChildren(el);
+    for (var i = 0; i < cs.length; i++) if (cs[i].localName === name) return cs[i];
+    return null;
+  }
+  function findAll(root, name) {
+    var out = [];
+    if (!root || !root.getElementsByTagName) return out;
+    var all = root.getElementsByTagName('*');
+    for (var i = 0; i < all.length; i++) if (all[i].localName === name) out.push(all[i]);
+    return out;
+  }
+  function textOf(node) {
+    var s = '';
+    if (!node) return s;
+    for (var i = 0; i < node.childNodes.length; i++) {
+      var n = node.childNodes[i];
+      if (n.nodeType === 3 || n.nodeType === 4) s += n.nodeValue;
+      else if (n.nodeType === 1) {
+        var ln = n.localName;
+        if (ln === 'tab') s += ' ';
+        else if (ln === 'lineBreak') s += '\n';
+        else if (ln === 'fwSpace' || ln === 'nbSpace' || ln === 'nbspace') s += ' ';
+        else s += textOf(n);
+      }
+    }
+    return s;
+  }
+
+  /* ---------- 수식: 한컴 수식 스크립트 → LaTeX (근사) ---------- */
+  var EQ_SYMBOLS = {
+    '+-': '\\pm', 'times': '\\times', 'cdot': '\\cdot', 'le': '\\le', 'leq': '\\le',
+    'ge': '\\ge', 'geq': '\\ge', 'ne': '\\ne', 'neq': '\\ne', 'lt': '<', 'gt': '>',
+    'alpha': '\\alpha', 'beta': '\\beta', 'gamma': '\\gamma', 'delta': '\\delta',
+    'theta': '\\theta', 'lambda': '\\lambda', 'mu': '\\mu', 'pi': '\\pi',
+    'sigma': '\\sigma', 'phi': '\\phi', 'omega': '\\omega',
+    'sum': '\\sum', 'prod': '\\prod', 'int': '\\int', 'inf': '\\infty', 'infty': '\\infty',
+    'partial': '\\partial', 'nabla': '\\nabla', 'to': '\\to', '->': '\\to',
+    'TIMES': '\\times', 'LEQ': '\\le', 'GEQ': '\\ge'
+  };
+
+  function eqTokenize(src) {
+    var out = [], i = 0;
+    while (i < src.length) {
+      var ch = src[i];
+      if (/\s/.test(ch)) { i++; continue; }
+      if (ch === '{') {
+        var depth = 0, j = i;
+        for (; j < src.length; j++) {
+          if (src[j] === '{') depth++;
+          else if (src[j] === '}') { depth--; if (depth === 0) break; }
+        }
+        out.push({ t: 'group', v: src.slice(i + 1, j) });
+        i = j + 1;
+        continue;
+      }
+      if (ch === '}') { i++; continue; }
+      var k = i;
+      while (k < src.length && !/[\s{}]/.test(src[k])) k++;
+      out.push({ t: 'word', v: src.slice(i, k) });
+      i = k;
+    }
+    return out;
+  }
+
+  function eqToLatex(script) {
+    var src = String(script == null ? '' : script).trim();
+    if (!src) return '';
+    try {
+      // rm{2}, it{x}, bold{x} 같은 서체 지시는 내용만 남긴다
+      var norm = src.replace(/\b(?:rm|it|bold|rmitalic)\s*\{/g, '{');
+      var toks = eqTokenize(norm);
+      var items = [];
+      for (var i = 0; i < toks.length; i++) {
+        var tk = toks[i];
+        if (tk.t === 'group') { items.push({ op: false, s: eqToLatex(tk.v) }); continue; }
+        var w = tk.v;
+        if (w === 'over') { items.push({ op: true, s: 'over' }); continue; }
+        if (w === 'rm' || w === 'it' || w === 'bold') continue;
+        if (w === 'left' || w === 'right' || w === 'LEFT' || w === 'RIGHT') {
+          items.push({ op: false, s: '\\' + w.toLowerCase() }); continue;
+        }
+        if (w === 'sqrt' || w === 'root') { items.push({ op: false, s: '\\sqrt' }); continue; }
+        if (/^".*"$/.test(w)) { items.push({ op: false, s: '\\text{' + w.slice(1, -1) + '}' }); continue; }
+        if (w === '~' || w === '`') continue;
+        if (EQ_SYMBOLS[w]) { items.push({ op: false, s: EQ_SYMBOLS[w] }); continue; }
+        items.push({ op: false, s: w });
+      }
+      // sqrt {x} → \sqrt{x}
+      for (var s = 0; s < items.length - 1; s++) {
+        if (items[s].s === '\\sqrt') {
+          items.splice(s, 2, { op: false, s: '\\sqrt{' + items[s + 1].s + '}' });
+        }
+      }
+      // {a} over {b} → \frac{a}{b}
+      for (var f = 1; f < items.length - 1; f++) {
+        if (items[f].op) {
+          var left = items[f - 1].s, right = items[f + 1].s;
+          items.splice(f - 1, 3, { op: false, s: '\\frac{' + left + '}{' + right + '}' });
+          f -= 2;
+        }
+      }
+      var out = '';
+      for (var m = 0; m < items.length; m++) {
+        if (m > 0) out += ' ';
+        out += items[m].s;
+      }
+      out = out.replace(/\\left\s+([\(\)\[\]\|\{\.])/g, '\\left$1')
+               .replace(/\\right\s+([\(\)\[\]\|\{\.])/g, '\\right$1')
+               .replace(/\\sqrt\s*\{/g, '\\sqrt{')
+               .replace(/\^\s+/g, '^')
+               .replace(/_\s+/g, '_')
+               .replace(/\s+/g, ' ')
+               .trim();
+      return out;
+    } catch (e) {
+      return src.replace(/\s+/g, ' ');
+    }
+  }
+
+  /* ---------- 문단 스타일(휴리스틱) ---------- */
+  function styleParagraph(s) {
+    var t = s.trim();
+    if (t.indexOf('\n') !== -1) return t;
+    if (/^제\s*\d+\s*장/.test(t) && t.length <= 60) return '# ' + t;
+    if (/^제\s*\d+\s*절/.test(t) && t.length <= 60) return '## ' + t;
+    if (/^[□■▣]/.test(t) && t.length <= 32 && !/[.。]$/.test(t)) return '## ' + t.replace(/^[□■▣]\s*/, '');
+    if (/^\d+\.\s+\S/.test(t) && t.length <= 42 && !/[.。]$/.test(t)) return '## ' + t;
+    if (/^[○◦ㅇ]\s+/.test(t)) return '- ' + t.replace(/^[○◦ㅇ]\s+/, '');
+    return t;
+  }
+
+  /* ---------- 표 ---------- */
+  function flattenCellMarkup(text) {
+    if (!/<table|<tr|<th|<td/i.test(text)) return text;
+    return text.replace(/<br\s*\/?>/gi, ' / ').replace(/<[^>]+>/g, ' ').replace(/[ \t]+/g, ' ').trim();
+  }
+
+  function tableToMarkdown(tbl, ctx) {
+    ctx.tblDepth = (ctx.tblDepth || 0) + 1;
+    var depth = ctx.tblDepth;
+    var trs = kids(tbl, 'tr');
+    var colCnt = parseInt(tbl.getAttribute('colCnt') || '0', 10) || 0;
+    var cells = [];
+
+    for (var ri = 0; ri < trs.length; ri++) {
+      var tcs = kids(trs[ri], 'tc');
+      for (var ci = 0; ci < tcs.length; ci++) {
+        var tc = tcs[ci];
+        var addr = kid(tc, 'cellAddr');
+        var span = kid(tc, 'cellSpan');
+        var rowAddr = (addr && addr.getAttribute('rowAddr') !== null) ? parseInt(addr.getAttribute('rowAddr'), 10) : ri;
+        var colAddr = (addr && addr.getAttribute('colAddr') !== null) ? parseInt(addr.getAttribute('colAddr'), 10) : NaN;
+        var rowSpan = span && span.getAttribute('rowSpan') !== null ? parseInt(span.getAttribute('rowSpan'), 10) : parseInt(tc.getAttribute('rowSpan') || '1', 10);
+        var colSpan = span && span.getAttribute('colSpan') !== null ? parseInt(span.getAttribute('colSpan'), 10) : parseInt(tc.getAttribute('colSpan') || '1', 10);
+        if (!rowAddr && rowAddr !== 0) rowAddr = ri;
+        if (!rowSpan || rowSpan < 1 || isNaN(rowSpan)) rowSpan = 1;
+        if (!colSpan || colSpan < 1 || isNaN(colSpan)) colSpan = 1;
+
+        var sub = kid(tc, 'subList');
+        var cellBlocks = [];
+        if (sub) {
+          var cps = kids(sub, 'p');
+          for (var cpi = 0; cpi < cps.length; cpi++) parseParagraphInto(cps[cpi], cellBlocks, ctx, true);
+        }
+        var text = cellBlocks.map(function (b) { return String(b).trim(); }).filter(Boolean).join('\n');
+        text = flattenCellMarkup(text);
+        cells.push({
+          r: rowAddr, c: colAddr, rowSpan: rowSpan, colSpan: colSpan, text: text,
+          header: tc.getAttribute('header') === '1'
+        });
+      }
+    }
+
+    // 2차원 그리드 구성: rowSpan/colSpan으로 덮인 칸은 covered로 채운다
+    var grid = [];
+    function ensureRow(r) { if (!grid[r]) grid[r] = []; }
+    for (var x = 0; x < cells.length; x++) {
+      var cell = cells[x];
+      var r = cell.r;
+      ensureRow(r);
+      var c = cell.c;
+      if (isNaN(c)) {
+        c = 0;
+        while (grid[r][c]) c++;
+      }
+      for (var dr = 0; dr < cell.rowSpan; dr++) {
+        ensureRow(r + dr);
+        for (var dc = 0; dc < cell.colSpan; dc++) {
+          grid[r + dr][c + dc] = (dr === 0 && dc === 0) ? cell : { covered: true, origin: cell };
+        }
+      }
+      cell.r = r; cell.c = c;
+    }
+
+    var nRows = grid.length;
+    while (nRows > 0 && !grid[nRows - 1]) nRows--;
+    var nCols = colCnt;
+    for (var gi = 0; gi < grid.length; gi++) {
+      if (grid[gi] && grid[gi].length > nCols) nCols = grid[gi].length;
+    }
+    if (!nRows) nRows = trs.length;
+    if (!nCols) nCols = 1;
+
+    var merged = false, mergedCount = 0;
+    for (var mi = 0; mi < cells.length; mi++) {
+      if (cells[mi].rowSpan > 1 || cells[mi].colSpan > 1) { merged = true; mergedCount++; }
+    }
+    if (depth === 1) {
+      ctx.stats.tables++;
+      if (merged) { ctx.stats.mergedTables++; ctx.stats.mergedCells += mergedCount; }
+    } else {
+      // 표 안의 표(중첩 표): 바깥 셀 안에는 표를 넣을 수 없으므로 한 줄 텍스트로 평탄화
+      var flatCells = [];
+      for (var fc = 0; fc < cells.length; fc++) {
+        var ft = String(cells[fc].text || '').replace(/\s+/g, ' ').trim();
+        if (ft) flatCells.push(ft);
+      }
+      ctx.tblDepth--;
+      return '[표] ' + flatCells.join(' / ');
+    }
+    if (merged) {
+      // 병합표는 HTML <table>로 보존 (GFM 파이프 표는 병합을 표현하지 못함)
+      var esc = function (s) {
+        return String(s == null ? '' : s)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/\n/g, '<br>');
+      };
+      var html = '<table>\n';
+      for (var hr = 0; hr < nRows; hr++) {
+        html += '  <tr>\n';
+        for (var hc = 0; hc < nCols; hc++) {
+          var gcell = grid[hr] ? grid[hr][hc] : null;
+          if (!gcell) { html += '    <td></td>\n'; continue; }
+          if (gcell.covered) continue;
+          var tag = (hr === 0 || gcell.header) ? 'th' : 'td';
+          var attrs = '';
+          if (gcell.rowSpan > 1) attrs += ' rowspan="' + gcell.rowSpan + '"';
+          if (gcell.colSpan > 1) attrs += ' colspan="' + gcell.colSpan + '"';
+          html += '    <' + tag + attrs + '>' + esc(gcell.text) + '</' + tag + '>\n';
+        }
+        html += '  </tr>\n';
+      }
+      html += '</table>';
+      ctx.tblDepth--;
+      return html;
+    }
+
+    // 단순 표는 GFM 파이프 표
+    var escPipe = function (s) {
+      return String(s == null ? '' : s).replace(/\|/g, '\\|').replace(/\r?\n/g, '<br>');
+    };
+    var lines = [];
+    for (var pr = 0; pr < nRows; pr++) {
+      var row = grid[pr] || [];
+      var vals = [];
+      for (var pc = 0; pc < nCols; pc++) {
+        var pcell = row[pc];
+        vals.push(pcell && !pcell.covered ? escPipe(pcell.text) : '');
+      }
+      lines.push('| ' + vals.join(' | ') + ' |');
+      if (pr === 0) {
+        var seps = [];
+        for (var sc = 0; sc < nCols; sc++) seps.push('---');
+        lines.push('| ' + seps.join(' | ') + ' |');
+      }
+    }
+    ctx.tblDepth--;
+    return lines.join('\n');
+  }
+
+  /* ---------- 문단 ---------- */
+  function renderInline(parts, ctx, inCell) {
+    var nonEmpty = [];
+    for (var i = 0; i < parts.length; i++) {
+      var pt = parts[i];
+      if (pt.k === 'text' && String(pt.v).replace(/\s+/g, '') === '') continue;
+      nonEmpty.push(pt);
+    }
+    if (!nonEmpty.length) return '';
+
+    var allEq = true;
+    for (var j = 0; j < nonEmpty.length; j++) if (nonEmpty[j].k !== 'eq') { allEq = false; break; }
+    if (allEq) {
+      var blocks = [];
+      for (var q = 0; q < nonEmpty.length; q++) blocks.push('$$\n' + eqToLatex(nonEmpty[q].raw) + '\n$$');
+      return blocks.join('\n\n');
+    }
+
+    var s = '';
+    for (var t = 0; t < parts.length; t++) {
+      var pp = parts[t];
+      if (pp.k === 'text') s += pp.v;
+      else if (pp.k === 'eq') s += '$' + eqToLatex(pp.raw) + '$';
+    }
+    s = s.replace(/\u00a0/g, ' ').replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{2,}/g, '\n').trim();
+    if (!s) return '';
+    if (inCell) return s;
+    return styleParagraph(s);
+  }
+
+  function parseParagraphInto(p, out, ctx, inCell) {
+    var parts = [];
+    var runs = kids(p, 'run');
+    for (var ri = 0; ri < runs.length; ri++) {
+      var nodes = elemChildren(runs[ri]);
+      for (var ni = 0; ni < nodes.length; ni++) {
+        var node = nodes[ni], ln = node.localName;
+        if (ln === 't') {
+          var v = textOf(node);
+          if (v) parts.push({ k: 'text', v: v });
+        } else if (ln === 'tab') {
+          parts.push({ k: 'text', v: ' ' });
+        } else if (ln === 'lineBreak') {
+          parts.push({ k: 'text', v: '\n' });
+        } else if (ln === 'tbl') {
+          parts.push({ k: 'table', v: tableToMarkdown(node, ctx) });
+        } else if (ln === 'equation') {
+          var sc = kid(node, 'script');
+          parts.push({ k: 'eq', raw: sc ? sc.textContent.trim() : '' });
+          ctx.stats.equations++;
+        } else if (ln === 'ctrl') {
+          var ctrls = elemChildren(node);
+          for (var ci2 = 0; ci2 < ctrls.length; ci2++) {
+            var c = ctrls[ci2], cn = c.localName;
+            if (cn === 'footNote' || cn === 'endNote') {
+              var sub = kid(c, 'subList');
+              var noteBlocks = [];
+              if (sub) {
+                var nps = kids(sub, 'p');
+                for (var npi = 0; npi < nps.length; npi++) parseParagraphInto(nps[npi], noteBlocks, ctx, true);
+              }
+              var noteTxt = noteBlocks.join(' ').replace(/<br>/g, ' ').replace(/\s+/g, ' ').trim();
+              ctx.notes.push(noteTxt);
+              ctx.stats.footnotes++;
+              parts.push({ k: 'text', v: '[^' + ctx.notes.length + ']' });
+            } else if (cn === 'colPr') {
+              var cc = parseInt(c.getAttribute('colCount') || '1', 10);
+              if (cc > 1) {
+                if (cc > ctx.stats.colCount) ctx.stats.colCount = cc;
+                ctx.colsActive = true;
+                ctx.colIndex = 0;
+              } else {
+                ctx.colsActive = false;
+              }
+            }
+          }
+        } else if (ln === 'pic') {
+          ctx.stats.images++;
+          parts.push({ k: 'text', v: '[그림]' });
+        }
+      }
+    }
+
+    var buffer = [];
+    function flush() {
+      if (!buffer.length) return;
+      var md = renderInline(buffer, ctx, inCell);
+      buffer = [];
+      if (md && md.replace(/\s+/g, '') !== '') {
+        if (!inCell) ctx.stats.paragraphs++;
+        out.push(md);
+      }
+    }
+    for (var pi = 0; pi < parts.length; pi++) {
+      var part = parts[pi];
+      if (part.k === 'table') { flush(); out.push(part.v); }
+      else buffer.push(part);
+    }
+    flush();
+  }
+
+  function createCtx() {
+    return {
+      notes: [],
+      stats: { paragraphs: 0, tables: 0, mergedTables: 0, mergedCells: 0, equations: 0, footnotes: 0, images: 0, colCount: 1 },
+      colIndex: 0,
+      colsActive: false
+    };
+  }
+
+  function columnMarker(ctx) {
+    var n = ctx.stats.colCount;
+    var side = (n === 2) ? (ctx.colIndex === 0 ? ' · 왼쪽 단' : ' · 오른쪽 단') : '';
+    return '\x3C!-- ── 단 ' + (ctx.colIndex + 1) + '/' + n + side + ' ── --\x3E';
+  }
+
+  function parseSectionXml(xmlText, ctx) {
+    var doc = new DOMParser().parseFromString(xmlText, 'application/xml');
+    var root = doc.documentElement;
+    if (!root) throw new Error('빈 XML 문서입니다.');
+    if (root.localName === 'parsererror' || (doc.getElementsByTagName && doc.getElementsByTagName('parsererror').length > 0)) {
+      throw new Error('XML 구조를 해석할 수 없습니다.');
+    }
+    var topParas = kids(root, 'p');
+    if (!topParas.length) {
+      topParas = findAll(root, 'p').filter(function (pp) {
+        var par = pp.parentNode;
+        while (par && par !== root) { if (par.localName === 'p') return false; par = par.parentNode; }
+        return true;
+      });
+    }
+    var out = [];
+    var markedKey = '';
+    for (var i = 0; i < topParas.length; i++) {
+      var p = topParas[i];
+      if (isTrue(p.getAttribute('columnBreak'))) ctx.colIndex++;
+      var before = out.length;
+      parseParagraphInto(p, out, ctx, false);
+      if (out.length > before && ctx.colsActive) {
+        var key = String(ctx.colIndex);
+        if (markedKey !== key) {
+          out.splice(before, 0, columnMarker(ctx));
+          markedKey = key;
+        }
+      }
+    }
+    return out;
+  }
+
+  function nowMs() {
+    if (typeof performance !== 'undefined' && performance && performance.now) return performance.now();
+    return Date.now();
+  }
+
+  function convertSections(sections) {
+    var ctx = createCtx();
+    var blocksOut = [];
+    var titleDone = false;
+    var t0 = nowMs();
+    for (var s = 0; s < sections.length; s++) {
+      var blocks = parseSectionXml(sections[s].xml, ctx);
+      for (var i = 0; i < blocks.length; i++) {
+        var b = blocks[i];
+        if (!titleDone && b && !/^[<|>$#`\-]/.test(b)) {
+          var flat = b.replace(/\n/g, ' ').trim();
+          if (flat.length > 0 && flat.length <= 90) {
+            b = '# ' + flat.replace(/^#+\s*/, '');
+            titleDone = true;
+          }
+        }
+        blocksOut.push(b);
+      }
+    }
+    var md = blocksOut.join('\n\n');
+    if (ctx.notes.length) {
+      var noteLines = [];
+      for (var n = 0; n < ctx.notes.length; n++) noteLines.push('[^' + (n + 1) + ']: ' + (ctx.notes[n] || '(내용 없음)'));
+      md += '\n\n' + noteLines.join('\n');
+    }
+    var ms = nowMs() - t0;
+    return { md: md.trim() + '\n', stats: ctx.stats, notes: ctx.notes, ms: Math.max(0.1, ms) };
+  }
+
+  /* ---------- 내장 샘플 2종 (실제 HWPX의 Contents/section0.xml 구조) ---------- */
+  var SAMPLE_GONGMUN = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+'<hs:sec xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section" xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph" xmlns:hc="http://www.hancom.co.kr/hwpml/2011/core">\n' +
+'  <hp:p id="1" paraPrIDRef="1" styleIDRef="1"><hp:run charPrIDRef="1"><hp:t>2026년 공공데이터 활용 지원사업 공고</hp:t></hp:run></hp:p>\n' +
+'  <hp:p id="2"><hp:run><hp:t>□ 사업 개요</hp:t></hp:run></hp:p>\n' +
+'  <hp:p id="3"><hp:run><hp:t>공공기관이 보유한 행정문서를 AI 학습·검색(RAG)에 활용할 수 있도록 표준 Markdown으로 정비하는 사업이다.</hp:t></hp:run></hp:p>\n' +
+'  <hp:p id="4"><hp:run><hp:t>□ 추진 일정 및 지원 내용</hp:t></hp:run></hp:p>\n' +
+'  <hp:p id="5"><hp:run>\n' +
+'    <hp:tbl id="11" rowCnt="4" colCnt="3" cellSpacing="0" borderFillIDRef="3">\n' +
+'      <hp:tr>\n' +
+'        <hp:tc borderFillIDRef="3"><hp:subList><hp:p id="101"><hp:run><hp:t>구분</hp:t></hp:run></hp:p></hp:subList><hp:cellAddr colAddr="0" rowAddr="0"/><hp:cellSpan colSpan="1" rowSpan="1"/></hp:tc>\n' +
+'        <hp:tc borderFillIDRef="3"><hp:subList><hp:p id="102"><hp:run><hp:t>세부 내용</hp:t></hp:run></hp:p></hp:subList><hp:cellAddr colAddr="1" rowAddr="0"/><hp:cellSpan colSpan="2" rowSpan="1"/></hp:tc>\n' +
+'      </hp:tr>\n' +
+'      <hp:tr>\n' +
+'        <hp:tc borderFillIDRef="3"><hp:subList><hp:p id="103"><hp:run><hp:t>지원 대상</hp:t></hp:run></hp:p></hp:subList><hp:cellAddr colAddr="0" rowAddr="1"/><hp:cellSpan colSpan="1" rowSpan="2"/></hp:tc>\n' +
+'        <hp:tc borderFillIDRef="3"><hp:subList><hp:p id="104"><hp:run><hp:t>중앙부처·지방자치단체</hp:t></hp:run></hp:p></hp:subList><hp:cellAddr colAddr="1" rowAddr="1"/><hp:cellSpan colSpan="1" rowSpan="1"/></hp:tc>\n' +
+'        <hp:tc borderFillIDRef="3"><hp:subList><hp:p id="105"><hp:run><hp:t>문서 1,000건 이상</hp:t></hp:run></hp:p></hp:subList><hp:cellAddr colAddr="2" rowAddr="1"/><hp:cellSpan colSpan="1" rowSpan="1"/></hp:tc>\n' +
+'      </hp:tr>\n' +
+'      <hp:tr>\n' +
+'        <hp:tc borderFillIDRef="3"><hp:subList><hp:p id="106"><hp:run><hp:t>공공기관·공공법인</hp:t></hp:run></hp:p></hp:subList><hp:cellAddr colAddr="1" rowAddr="2"/><hp:cellSpan colSpan="1" rowSpan="1"/></hp:tc>\n' +
+'        <hp:tc borderFillIDRef="3"><hp:subList><hp:p id="107"><hp:run><hp:t>문서 300건 이상</hp:t></hp:run></hp:p></hp:subList><hp:cellAddr colAddr="2" rowAddr="2"/><hp:cellSpan colSpan="1" rowSpan="1"/></hp:tc>\n' +
+'      </hp:tr>\n' +
+'      <hp:tr>\n' +
+'        <hp:tc borderFillIDRef="3"><hp:subList><hp:p id="108"><hp:run><hp:t>지원 금액</hp:t></hp:run></hp:p></hp:subList><hp:cellAddr colAddr="0" rowAddr="3"/><hp:cellSpan colSpan="1" rowSpan="1"/></hp:tc>\n' +
+'        <hp:tc borderFillIDRef="3"><hp:subList><hp:p id="109"><hp:run><hp:t>최대 3,000만 원(평가 후 차등)</hp:t></hp:run></hp:p></hp:subList><hp:cellAddr colAddr="1" rowAddr="3"/><hp:cellSpan colSpan="2" rowSpan="1"/></hp:tc>\n' +
+'      </hp:tr>\n' +
+'    </hp:tbl>\n' +
+'    <hp:t/>\n' +
+'  </hp:run></hp:p>\n' +
+'  <hp:p id="6"><hp:run><hp:t>□ 신청 방법</hp:t></hp:run></hp:p>\n' +
+'  <hp:p id="7"><hp:run><hp:t>신청서는 2026년 1월 30일 18시까지 온나라 시스템으로 제출하여야 한다</hp:t></hp:run><hp:run><hp:ctrl><hp:footNote><hp:autoNum num="1" numType="FOOTNOTE"/><hp:subList><hp:p id="201"><hp:run><hp:t>마감 시각 이후 접수된 서류는 심사 대상에서 제외한다.</hp:t></hp:run></hp:p></hp:subList></hp:footNote></hp:ctrl></hp:run><hp:run><hp:t>.</hp:t></hp:run></hp:p>\n' +
+'  <hp:p id="8"><hp:run><hp:t>※ 문의: 디지털정부혁신과 02-000-0000</hp:t></hp:run></hp:p>\n' +
+'</hs:sec>\n';
+
+  var SAMPLE_REPORT = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+'<hs:sec xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section" xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph" xmlns:hc="http://www.hancom.co.kr/hwpml/2011/core">\n' +
+'  <hp:p id="1" paraPrIDRef="1"><hp:run charPrIDRef="1"><hp:t>한글 문서 RAG 전처리 보고서</hp:t></hp:run></hp:p>\n' +
+'  <hp:p id="2"><hp:run><hp:ctrl><hp:colPr id="" type="NEWSPAPER" layout="LEFT" colCount="2" sameSz="1" sameGap="850"/></hp:ctrl><hp:t/></hp:run></hp:p>\n' +
+'  <hp:p id="3"><hp:run><hp:t>□ 배경</hp:t></hp:run></hp:p>\n' +
+'  <hp:p id="4"><hp:run><hp:t>기관 문서의 상당수는 2단 편집으로 작성되어 있다. 텍스트만 추출하는 변환기는 좌우 단을 한 줄씩 번갈아 읽어 문맥을 섞는다.</hp:t></hp:run></hp:p>\n' +
+'  <hp:p id="5"><hp:run><hp:t>□ 현황</hp:t></hp:run></hp:p>\n' +
+'  <hp:p id="6"><hp:run><hp:t>2026년 5월 18일 이후 온나라 문서는 개방형 문서(HWPX)만 첨부할 수 있다.</hp:t></hp:run></hp:p>\n' +
+'  <hp:p id="7" columnBreak="1"><hp:run><hp:t>□ 시사점</hp:t></hp:run></hp:p>\n' +
+'  <hp:p id="8"><hp:run><hp:t>XML의 colPr와 columnBreak를 읽으면 단 경계를 정확히 복원할 수 있다. 아래는 단가 산정 예시다.</hp:t></hp:run></hp:p>\n' +
+'  <hp:p id="9"><hp:run><hp:equation id="0" zOrder="0" numberingType="EQUATION" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" version="Equation Version 60" baseLine="61" textColor="#000000" baseUnit="1200" lineMode="CHAR" font="HYhwpEQ"><hp:script>A = P left ( 1 - {1} over {(1+r)^n} right )</hp:script></hp:equation><hp:t/></hp:run></hp:p>\n' +
+'  <hp:p id="10"><hp:run><hp:t>위 식에서 P는 원금, r은 월 이율, n은 개월 수를 뜻한다.</hp:t></hp:run></hp:p>\n' +
+'</hs:sec>\n';
+
+  var SAMPLES = {
+    gongmun: { key: 'gongmun', label: '공문 샘플', file: 'sample_공고문.hwpx', mdFile: 'sample_공고문.md', xml: SAMPLE_GONGMUN },
+    report: { key: 'report', label: '2단 보고서 샘플', file: 'sample_보고서.hwpx', mdFile: 'sample_보고서.md', xml: SAMPLE_REPORT }
+  };
+
+  if (typeof globalThis !== 'undefined') {
+    globalThis.__markgeulDemo = {
+      convertSections: convertSections,
+      parseSectionXml: parseSectionXml,
+      createCtx: createCtx,
+      eqToLatex: eqToLatex,
+      tableToMarkdown: tableToMarkdown,
+      SAMPLES: SAMPLES,
+      SAMPLE_GONGMUN: SAMPLE_GONGMUN,
+      SAMPLE_REPORT: SAMPLE_REPORT
+    };
+  }
+
+  /* =====================================================================
+   * 2) UI
+   * ===================================================================== */
+
+  // ▼▼ FORM 연결 지점 ▼▼
+  // 비어 있으면 프로토타입 모드(서버 전송 없음 · 화면 확인/복사).
+  // Formspree 주소(예: 'https://formspree.io/f/xxxxxxxx')를 넣으면 자동 전송으로 전환됩니다.
+  // Supabase를 쓰려면 'https://<project>.supabase.co/rest/v1/leads' + 아래 anon key를 넣습니다.
+  var FORM_ENDPOINT = '';
+  var SUPABASE_ANON_KEY = '';
+
+  var lastResult = null;   // { md, name }
+  var lastSampleKey = 'gongmun';
+  var lastSource = '';
+
+  function q(id) { return document.getElementById(id); }
+
+  function onReady(fn) {
+    if (typeof document === 'undefined') return;
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn);
+    else fn();
+  }
+
+  function initUI() {
+    var root = document.documentElement;
+    var themeBtn = q('themeToggle');
+
+    function applyTheme(t) {
+      root.setAttribute('data-theme', t);
+      if (themeBtn) {
+        themeBtn.textContent = t === 'dark' ? '☀' : '☾';
+        themeBtn.setAttribute('aria-label', t === 'dark' ? '라이트 모드로 전환' : '다크 모드로 전환');
+      }
+    }
+    applyTheme(root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
+    if (themeBtn) {
+      themeBtn.addEventListener('click', function () {
+        var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        applyTheme(next);
+        try { localStorage.setItem('markgeul_theme', next); } catch (e) {}
+      });
+    }
+
+    /* ---- 복사 공통 ---- */
+    function fallbackCopy(text) {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-1000px';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+    function copyWithFeedback(text, btn, label) {
+      var old = btn.textContent;
+      function done() {
+        btn.textContent = '복사됨 ✓';
+        setTimeout(function () { btn.textContent = old; }, 1600);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
+      } else {
+        fallbackCopy(text); done();
+      }
+      if (label && typeof label === 'function') label();
+    }
+
+    /* ---- API 코드 탭 ---- */
+    var tabs = document.querySelectorAll('.tab');
+    var panels = document.querySelectorAll('.tab-panel');
+    Array.prototype.forEach.call(tabs, function (tab) {
+      tab.addEventListener('click', function () {
+        var key = tab.getAttribute('data-tab');
+        Array.prototype.forEach.call(tabs, function (t) {
+          var on = t === tab;
+          t.classList.toggle('is-active', on);
+          t.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        Array.prototype.forEach.call(panels, function (p) {
+          p.classList.toggle('is-active', p.getAttribute('data-panel') === key);
+        });
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.copy-code'), function (btn) {
+      btn.addEventListener('click', function () {
+        var pre = btn.parentNode.querySelector('pre code');
+        if (pre) copyWithFeedback(pre.textContent, btn);
+      });
+    });
+
+    /* ---- 데모 ---- */
+    var mdOut = q('mdOut');
+    var outSource = q('outSource');
+    var statsWrap = q('demoStats');
+    var demoError = q('demoError');
+    var copyMdBtn = q('copyMdBtn');
+    var downloadMdBtn = q('downloadMdBtn');
+    var dropzone = q('dropzone');
+    var fileInput = q('fileInput');
+    var sampleGongmun = q('sampleGongmun');
+    var sampleReport = q('sampleReport');
+    var downloadSampleBtn = q('downloadSampleBtn');
+
+    function track(name, params) {
+      // 분석 도구(GA4 등)가 있으면 이벤트 전달. 없으면 아무 일도 하지 않음.
+      try {
+        if (typeof window.gtag === 'function') window.gtag('event', name, params || {});
+        if (typeof window.plausible === 'function') window.plausible(name, { props: params || {} });
+      } catch (e) {}
+    }
+
+    function setSampleActive(key) {
+      lastSampleKey = key;
+      if (sampleGongmun) sampleGongmun.classList.toggle('is-active', key === 'gongmun');
+      if (sampleReport) sampleReport.classList.toggle('is-active', key === 'report');
+    }
+
+    function showDemoError(msg) {
+      demoError.textContent = msg;
+      demoError.hidden = false;
+    }
+    function clearDemoError() {
+      demoError.hidden = true;
+      demoError.textContent = '';
+    }
+
+    function renderStats(res) {
+      statsWrap.innerHTML = '';
+      var s = res.stats;
+      var chips = [
+        ['문단', String(s.paragraphs)],
+        ['표', s.tables + (s.mergedTables ? ' (병합 ' + s.mergedCells + '칸)' : '')],
+        ['각주', String(s.footnotes)],
+        ['수식', String(s.equations)],
+        ['레이아웃', s.colCount > 1 ? s.colCount + '단 감지' : '단일 단'],
+        ['처리', res.ms < 10 ? res.ms.toFixed(1) + 'ms' : Math.round(res.ms) + 'ms'],
+        ['출력', res.md.length.toLocaleString('ko-KR') + '자']
+      ];
+      for (var i = 0; i < chips.length; i++) {
+        var el = document.createElement('span');
+        el.className = 'stat' + (chips[i][0] === '레이아웃' && s.colCount > 1 ? ' is-accent' : '');
+        var b = document.createElement('b');
+        b.textContent = chips[i][0];
+        el.appendChild(b);
+        el.appendChild(document.createTextNode(' ' + chips[i][1]));
+        statsWrap.appendChild(el);
+      }
+    }
+
+    function renderResult(res, sourceText, mdName) {
+      lastResult = { md: res.md, name: mdName || 'markgeul_output.md' };
+      lastSource = sourceText;
+      mdOut.textContent = res.md;
+      outSource.textContent = sourceText;
+      renderStats(res);
+      clearDemoError();
+      copyMdBtn.disabled = false;
+      downloadMdBtn.disabled = false;
+    }
+
+    function runSample(key) {
+      var smp = SAMPLES[key];
+      if (!smp) return;
+      try {
+        setSampleActive(key);
+        var res = convertSections([{ name: 'Contents/section0.xml', xml: smp.xml }]);
+        renderResult(res, '샘플 · ' + smp.label + ' · Contents/section0.xml', smp.mdFile);
+        track('demo_run', { type: 'sample', sample: key });
+      } catch (err) {
+        showDemoError('샘플 변환 중 오류: ' + (err && err.message ? err.message : String(err)));
+      }
+    }
+
+    async function readSections(zip) {
+      var names = Object.keys(zip.files);
+      var order = [];
+      var hpfName = null;
+      for (var i = 0; i < names.length; i++) {
+        if (/^Contents\/content\.hpf$/i.test(names[i])) hpfName = names[i];
+      }
+      if (hpfName && zip.file(hpfName)) {
+        try {
+          var hpfTxt = await zip.file(hpfName).async('string');
+          var hdoc = new DOMParser().parseFromString(hpfTxt, 'application/xml');
+          var all = hdoc.getElementsByTagName('*');
+          var idMap = {}, spine = [];
+          for (var a = 0; a < all.length; a++) {
+            var el = all[a];
+            if (el.localName === 'item' && el.getAttribute('id') && el.getAttribute('href')) {
+              idMap[el.getAttribute('id')] = el.getAttribute('href');
+            }
+            if (el.localName === 'itemref' && el.getAttribute('idref')) spine.push(el.getAttribute('idref'));
+          }
+          for (var b = 0; b < spine.length; b++) {
+            var href = idMap[spine[b]];
+            if (!href) continue;
+            var path = /^Contents\//i.test(href) ? href : 'Contents/' + href.replace(/^\.?\//, '');
+            if (zip.file(path) && order.indexOf(path) === -1) order.push(path);
+          }
+        } catch (e) { order = []; }
+      }
+      var secFiles = names.filter(function (n) { return /^Contents\/section\d+\.xml$/i.test(n); });
+      secFiles.sort(function (x, y) {
+        var nx = parseInt(x.replace(/[^\d]/g, ''), 10) || 0;
+        var ny = parseInt(y.replace(/[^\d]/g, ''), 10) || 0;
+        return nx - ny;
+      });
+      for (var c = 0; c < secFiles.length; c++) if (order.indexOf(secFiles[c]) === -1) order.push(secFiles[c]);
+      order = order.filter(function (n) { return secFiles.indexOf(n) !== -1; });
+      var out = [];
+      for (var d = 0; d < order.length; d++) {
+        var txt = await zip.file(order[d]).async('string');
+        out.push({ name: order[d], xml: txt });
+      }
+      return out;
+    }
+
+    async function handleFile(file) {
+      if (!file) return;
+      var name = file.name || 'file';
+      if (/\.hwp$/i.test(name)) {
+        showDemoError('HWP 5.x(바이너리) 파일은 이 데모에서 아직 지원하지 않습니다. 베타에서 순차 지원 예정이며, "문서 10건 무료 진단"을 신청해 주시면 저희가 변환해 결과를 보내드립니다.');
+        return;
+      }
+      if (!/\.hwpx$/i.test(name)) {
+        showDemoError('.hwpx 파일만 올릴 수 있습니다. (HWPX = ZIP + XML 구조)');
+        return;
+      }
+      if (file.size > 30 * 1024 * 1024) {
+        showDemoError('30MB 이하 파일을 지원합니다.');
+        return;
+      }
+      if (typeof JSZip === 'undefined') {
+        showDemoError('압축 해제 라이브러리(JSZip CDN)를 불러오지 못했습니다. 네트워크를 확인하거나 왼쪽 샘플 버튼을 사용해 주세요.');
+        return;
+      }
+      try {
+        outSource.textContent = '변환 중… ' + name;
+        var buf = await file.arrayBuffer();
+        var zip = await JSZip.loadAsync(buf);
+        var sections = await readSections(zip);
+        if (!sections.length) {
+          showDemoError('HWPX(ZIP) 안에서 Contents/section*.xml을 찾지 못했습니다. 암호화(배포용) 문서이거나 HWPX 형식이 아닐 수 있습니다.');
+          return;
+        }
+        var res = convertSections(sections);
+        var base = name.replace(/\.hwpx$/i, '');
+        renderResult(res, '파일 · ' + name + (sections.length > 1 ? ' · 섹션 ' + sections.length + '개' : ''), base + '.md');
+        setSampleActive('');
+        track('demo_run', { type: 'upload' });
+      } catch (err) {
+        showDemoError('변환 중 문제가 생겼습니다: ' + (err && err.message ? err.message : '알 수 없는 오류'));
+      }
+    }
+
+    if (sampleGongmun) sampleGongmun.addEventListener('click', function () { runSample('gongmun'); });
+    if (sampleReport) sampleReport.addEventListener('click', function () { runSample('report'); });
+
+    if (dropzone && fileInput) {
+      dropzone.addEventListener('click', function () { fileInput.click(); });
+      dropzone.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); fileInput.click(); }
+      });
+      fileInput.addEventListener('change', function () {
+        if (fileInput.files && fileInput.files[0]) handleFile(fileInput.files[0]);
+        fileInput.value = '';
+      });
+      ['dragenter', 'dragover'].forEach(function (evName) {
+        dropzone.addEventListener(evName, function (ev) { ev.preventDefault(); dropzone.classList.add('is-drag'); });
+      });
+      ['dragleave', 'dragend'].forEach(function (evName) {
+        dropzone.addEventListener(evName, function () { dropzone.classList.remove('is-drag'); });
+      });
+      dropzone.addEventListener('drop', function (ev) {
+        ev.preventDefault();
+        dropzone.classList.remove('is-drag');
+        if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0]) handleFile(ev.dataTransfer.files[0]);
+      });
+    }
+
+    if (copyMdBtn) {
+      copyMdBtn.addEventListener('click', function () {
+        if (lastResult) copyWithFeedback(lastResult.md, copyMdBtn);
+      });
+    }
+    if (downloadMdBtn) {
+      downloadMdBtn.addEventListener('click', function () {
+        if (!lastResult) return;
+        var blob = new Blob([lastResult.md], { type: 'text/markdown;charset=utf-8' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = lastResult.name;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+      });
+    }
+
+    if (downloadSampleBtn) {
+      downloadSampleBtn.addEventListener('click', async function () {
+        if (typeof JSZip === 'undefined') {
+          showDemoError('샘플 .hwpx를 만들려면 JSZip CDN이 필요합니다. 네트워크를 확인해 주세요.');
+          return;
+        }
+        try {
+          var smp = SAMPLES[lastSampleKey] || SAMPLES.gongmun;
+          var zip = new JSZip();
+          zip.file('mimetype', 'application/hwp+zip', { compression: 'STORE' });
+          zip.file('version.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><hv:HCFVersion xmlns:hv="http://www.hancom.co.kr/hwpml/2011/version" tagetApplication="WORDPROCESSOR" major="5" minor="1" micro="0" buildNumber="0" os="10" xmlVersion="1.4" application="Hancom Office Hangul" appVersion="11, 0, 0, 0"/>');
+          zip.file('Contents/content.hpf', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><opf:package xmlns:opf="http://www.idpf.org/2007/opf/" version="1.0"><opf:manifest><opf:item id="section0" href="section0.xml" media-type="application/xml"/></opf:manifest><opf:spine><opf:itemref idref="section0"/></opf:spine></opf:package>');
+          zip.file('Contents/section0.xml', smp.xml);
+          var blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/hwp+zip' });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url;
+          a.download = smp.file;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+        } catch (err) {
+          showDemoError('샘플 .hwpx 생성 중 오류: ' + (err && err.message ? err.message : String(err)));
+        }
+      });
+    }
+
+    /* ---- 무료 진단 폼 ---- */
+    var form = q('diagForm');
+    var formErr = q('formErr');
+    var diagResult = q('diagResult');
+    var diagResultTitle = q('diagResultTitle');
+    var diagResultDesc = q('diagResultDesc');
+    var diagResultText = q('diagResultText');
+    var diagSavedNote = q('diagSavedNote');
+    var copyDiagBtn = q('copyDiagBtn');
+    var editDiagBtn = q('editDiagBtn');
+
+    function showLocalResult(text) {
+      diagResultTitle.textContent = '프로토타입 안내 — 아직 전송되지 않았습니다';
+      diagResultDesc.textContent = '현재 랜딩은 서버가 없는 프로토타입이라, 신청 내용이 이 브라우저 안에서만 만들어졌습니다. 아래 내용을 복사해 운영 이메일로 보내주세요. (정식 배포 시 자동 접수로 전환됩니다)';
+      diagResultText.textContent = text;
+      form.hidden = true;
+      diagResult.hidden = false;
+      var saved = false;
+      try { localStorage.setItem('markgeul_diag_draft', text); saved = true; } catch (e) {}
+      diagSavedNote.hidden = !saved;
+      try { diagResult.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+    }
+
+    function submitToEndpoint(endpoint, payload, text) {
+      var isSupabase = /\.supabase\.co/i.test(endpoint);
+      var opts;
+      if (isSupabase) {
+        opts = {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': SUPABASE_ANON_KEY,
+            'Authorization': 'Bearer ' + SUPABASE_ANON_KEY,
+            'Prefer': 'return=minimal'
+          },
+          body: JSON.stringify({
+            email: payload.email, org: payload.org, volume: payload.volume,
+            broken: payload.broken, note: payload.note, source: payload.source
+          })
+        };
+      } else {
+        opts = {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify(payload)
+        };
+      }
+      fetch(endpoint, opts).then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        diagResultTitle.textContent = '신청이 접수되었습니다';
+        diagResultDesc.textContent = '영업일 2일 이내에 신청하신 이메일로 회신드립니다. 아래는 접수 내용입니다.';
+        diagResultText.textContent = text;
+        form.hidden = true;
+        diagResult.hidden = false;
+        diagSavedNote.hidden = true;
+        track('diagnose_submit', { ok: true });
+      }).catch(function (err) {
+        formErr.hidden = false;
+        formErr.textContent = '전송에 실패했습니다(' + (err && err.message ? err.message : '네트워크 오류') + '). 잠시 후 다시 시도하거나, 아래 내용을 복사해 보내주세요.';
+        diagResultTitle.textContent = '전송 실패 — 대신 복사해서 보내주세요';
+        diagResultDesc.textContent = '자동 전송이 되지 않아 신청 내용을 아래에 준비했습니다. 복사해서 운영 이메일로 보내주세요.';
+        diagResultText.textContent = text;
+        diagResult.hidden = false;
+        diagSavedNote.hidden = true;
+        try { diagResult.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+      });
+    }
+
+    if (form) {
+      form.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var email = q('fEmail').value.trim();
+        var org = q('fOrg').value;
+        var volume = q('fVol').value;
+        var note = q('fNote').value.trim();
+        var consent = q('fConsent').checked;
+        var broken = [];
+        var checked = form.querySelectorAll('input[name="broken"]:checked');
+        for (var i = 0; i < checked.length; i++) broken.push(checked[i].value);
+
+        var errs = [];
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errs.push('이메일 주소를 확인해 주세요.');
+        if (!org) errs.push('조직 유형을 선택해 주세요.');
+        if (!volume) errs.push('월 문서량을 선택해 주세요.');
+        if (!broken.length) errs.push('가장 자주 깨지는 요소를 1개 이상 선택해 주세요.');
+        if (!consent) errs.push('이메일 수집·이용 동의에 체크해 주세요.');
+        if (errs.length) {
+          formErr.hidden = false;
+          formErr.textContent = errs.join(' ');
+          return;
+        }
+        formErr.hidden = true;
+
+        var now = new Date();
+        var payload = {
+          email: email, org: org, volume: volume, broken: broken, note: note,
+          source: 'landing-prototype',
+          _subject: '[Markgeul] 무료 진단 신청 — ' + org,
+          submitted_at: now.toISOString()
+        };
+        var text = [
+          '[Markgeul 무료 진단 신청]',
+          '이메일: ' + email,
+          '조직 유형: ' + org,
+          '월 문서량: ' + volume,
+          '가장 깨지는 요소: ' + broken.join(', '),
+          '메모: ' + (note || '(없음)'),
+          '신청 시각: ' + now.toLocaleString('ko-KR')
+        ].join('\n');
+
+        track('diagnose_submit', { ok: false, mode: FORM_ENDPOINT ? 'endpoint' : 'prototype' });
+
+        if (FORM_ENDPOINT) submitToEndpoint(FORM_ENDPOINT, payload, text);
+        else showLocalResult(text);
+      });
+    }
+    if (copyDiagBtn) {
+      copyDiagBtn.addEventListener('click', function () {
+        copyWithFeedback(diagResultText.textContent, copyDiagBtn);
+      });
+    }
+    if (editDiagBtn) {
+      editDiagBtn.addEventListener('click', function () {
+        diagResult.hidden = true;
+        form.hidden = false;
+        try { form.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+      });
+    }
+
+    /* ---- 첫 화면: 공문 샘플 자동 실행 ---- */
+    runSample('gongmun');
+  }
+
+  onReady(initUI);
+})();
+</script>
+</body>
+</html>
